@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, memo, useCallback, useEffect, useSyncExternalStore, type MouseEvent } from 'react';
+import { useState, useRef, memo, useCallback, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -19,13 +19,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { Profile } from '@/types/profile';
-import type { HeroCardId, HeroDetail } from '@/lib/hero-details';
-import HeroDetailsDialog from '@/components/ui/HeroDetailsDialog';
+import { AnimatedContent } from '@/components/animations/ReactBitsReveal';
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion';
 
 interface HeroProps {
   profile: Profile | null;
-  details: Record<HeroCardId, HeroDetail[]>;
+  hasAbout: boolean;
 }
 
 const socialIcons: Record<string, LucideIcon> = {
@@ -45,27 +44,33 @@ function subscribeToFinePointer(callback: () => void) {
   return () => query.removeEventListener('change', callback);
 }
 
-export const Hero = memo(function Hero({ profile, details }: HeroProps) {
+function CalloutCard({ href, title, className, children }: {
+  href?: string;
+  title: string;
+  className: string;
+  children: ReactNode;
+}) {
+  if (!href) return <div className={className}>{children}</div>;
+
+  const CardLink = href.startsWith('#') ? 'a' : Link;
+  return (
+    <CardLink
+      href={href}
+      aria-label={title}
+      className={`${className} transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
+    >
+      {children}
+    </CardLink>
+  );
+}
+
+export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
   const name = profile?.name || 'Ichwal';
   const resumeLink = profile?.resume_link;
   const socialLinks = profile?.social_links || {};
   const heroImage = profile?.hero_image;
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const imageSrc = heroImage && heroImage !== failedImage ? heroImage : '/ichwal-cutout.webp';
-
-  // State for card interactions
-  const [activeCardId, setActiveCardId] = useState<HeroCardId | null>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  function openDetails(event: MouseEvent<HTMLButtonElement>, cardId: HeroCardId) {
-    triggerRef.current = event.currentTarget;
-    setActiveCardId(cardId);
-  }
-
-  function closeDetails() {
-    setActiveCardId(null);
-    triggerRef.current?.focus({ preventScroll: true });
-  }
 
   const isPointerFine = useSyncExternalStore(subscribeToFinePointer, getFinePointer, () => false);
   const reducedMotion = useReducedMotion();
@@ -114,7 +119,7 @@ export const Hero = memo(function Hero({ profile, details }: HeroProps) {
   const calloutCards = [
     {
       id: 'full-stack',
-      link: { href: '/projects', label: 'Explore projects' },
+      href: '/projects',
       title: 'Full Stack Engineer',
       description: 'Building end-to-end web apps with Laravel, Next.js, and TypeScript. Focus on clean code and scalable architecture.',
       icon: Code2,
@@ -122,7 +127,7 @@ export const Hero = memo(function Hero({ profile, details }: HeroProps) {
     },
     {
       id: 'devops',
-      link: { href: '#experience', label: 'View experience' },
+      href: '#experience',
       title: 'DevOps & SysAdmin',
       description: 'CI/CD pipeline automation, Docker containerization, Ubuntu Server tuning, and reliable cloud deployments.',
       icon: Server,
@@ -130,7 +135,7 @@ export const Hero = memo(function Hero({ profile, details }: HeroProps) {
     },
     {
       id: 'cloud-ai',
-      link: { href: '#certificates', label: 'View certificates' },
+      href: '#certificates',
       title: 'Cloud & AI Solutions',
       description: 'Google Cloud credentials and applications built with Gemini and Vertex AI.',
       icon: Cloud,
@@ -138,14 +143,13 @@ export const Hero = memo(function Hero({ profile, details }: HeroProps) {
     },
     {
       id: 'education',
-      link: { href: '#about', label: 'About me' },
+      href: hasAbout ? '#about' : undefined,
       title: 'Informatics Engineering',
       description: 'Academic background in informatics engineering.',
       icon: GraduationCap,
       tags: [],
     },
-  ] satisfies { id: HeroCardId; title: string; description: string; tags: string[]; icon: LucideIcon; link: { href: string; label: string } }[];
-  const activeCard = calloutCards.find((card) => card.id === activeCardId);
+  ];
 
   return (
     <section
@@ -338,16 +342,11 @@ export const Hero = memo(function Hero({ profile, details }: HeroProps) {
               ========================================================================= */}
 
           {/* CARD 1: TOP LEFT — Full Stack Engineer */}
-          <div className="hidden lg:block absolute top-4 xl:top-8 left-4 xl:left-12 z-20 max-w-[310px] xl:max-w-[340px]">
-            <motion.button
-              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: -35, y: -15, scale: 0.96 }}
-              animate={reducedMotion ? { opacity: 1, x: 0, y: 0, scale: 1 } : introDone ? { opacity: 1, x: 0, y: 0, scale: 1 } : { opacity: 0, x: -35, y: -15, scale: 0.96 }}
-              transition={{ delay: 0.3, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={calloutCards[0].title}
-              onClick={(event) => openDetails(event, calloutCards[0].id)}
-              className="relative w-full cursor-pointer border-2 border-border bg-card p-5 text-left transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          <AnimatedContent ready={introDone} delay={0} className="hidden lg:block absolute top-4 xl:top-8 left-4 xl:left-12 z-20 max-w-[310px] xl:max-w-[340px]">
+            <CalloutCard
+              href={calloutCards[0].href}
+              title={calloutCards[0].title}
+              className="relative block w-full border-2 border-border bg-card p-5 text-left"
             >
               <span className="flex items-center gap-2.5 mb-2">
                 <Code2 className="w-5 h-5 text-primary" />
@@ -399,20 +398,15 @@ export const Hero = memo(function Hero({ profile, details }: HeroProps) {
                   />
                 </svg>
               </span>
-            </motion.button>
-          </div>
+            </CalloutCard>
+          </AnimatedContent>
 
           {/* CARD 2: BOTTOM LEFT — DevOps & SysAdmin */}
-          <div className="hidden lg:block absolute bottom-4 xl:bottom-8 left-4 xl:left-12 z-20 max-w-[310px] xl:max-w-[340px]">
-            <motion.button
-              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: -35, y: 15, scale: 0.96 }}
-              animate={reducedMotion ? { opacity: 1, x: 0, y: 0, scale: 1 } : introDone ? { opacity: 1, x: 0, y: 0, scale: 1 } : { opacity: 0, x: -35, y: 15, scale: 0.96 }}
-              transition={{ delay: 0.4, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={calloutCards[1].title}
-              onClick={(event) => openDetails(event, calloutCards[1].id)}
-              className="relative w-full cursor-pointer border-2 border-border bg-card p-5 text-left transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          <AnimatedContent ready={introDone} delay={0.07} className="hidden lg:block absolute bottom-4 xl:bottom-8 left-4 xl:left-12 z-20 max-w-[310px] xl:max-w-[340px]">
+            <CalloutCard
+              href={calloutCards[1].href}
+              title={calloutCards[1].title}
+              className="relative block w-full border-2 border-border bg-card p-5 text-left"
             >
               <span className="flex items-center gap-2.5 mb-2">
                 <Server className="w-5 h-5 text-primary" />
@@ -464,20 +458,15 @@ export const Hero = memo(function Hero({ profile, details }: HeroProps) {
                   />
                 </svg>
               </span>
-            </motion.button>
-          </div>
+            </CalloutCard>
+          </AnimatedContent>
 
           {/* CARD 3: TOP RIGHT — Cloud & AI Solutions */}
-          <div className="hidden lg:block absolute top-4 xl:top-8 right-4 xl:right-12 z-20 max-w-[310px] xl:max-w-[340px]">
-            <motion.button
-              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: 35, y: -15, scale: 0.96 }}
-              animate={reducedMotion ? { opacity: 1, x: 0, y: 0, scale: 1 } : introDone ? { opacity: 1, x: 0, y: 0, scale: 1 } : { opacity: 0, x: 35, y: -15, scale: 0.96 }}
-              transition={{ delay: 0.35, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={calloutCards[2].title}
-              onClick={(event) => openDetails(event, calloutCards[2].id)}
-              className="relative w-full cursor-pointer border-2 border-border bg-card p-5 text-left transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          <AnimatedContent ready={introDone} delay={0.14} className="hidden lg:block absolute top-4 xl:top-8 right-4 xl:right-12 z-20 max-w-[310px] xl:max-w-[340px]">
+            <CalloutCard
+              href={calloutCards[2].href}
+              title={calloutCards[2].title}
+              className="relative block w-full border-2 border-border bg-card p-5 text-left"
             >
               <span className="flex items-center gap-2.5 mb-2">
                 <Cloud className="w-5 h-5 text-primary" />
@@ -529,25 +518,20 @@ export const Hero = memo(function Hero({ profile, details }: HeroProps) {
                   />
                 </svg>
               </span>
-            </motion.button>
-          </div>
+            </CalloutCard>
+          </AnimatedContent>
 
           {/* CARD 4: BOTTOM RIGHT — Informatics Engineering */}
-          <div className="hidden lg:block absolute bottom-4 xl:bottom-8 right-4 xl:right-12 z-20 max-w-[310px] xl:max-w-[340px]">
-            <motion.button
-              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: 35, y: 15, scale: 0.96 }}
-              animate={reducedMotion ? { opacity: 1, x: 0, y: 0, scale: 1 } : introDone ? { opacity: 1, x: 0, y: 0, scale: 1 } : { opacity: 0, x: 35, y: 15, scale: 0.96 }}
-              transition={{ delay: 0.45, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={calloutCards[3].title}
-              onClick={(event) => openDetails(event, calloutCards[3].id)}
-              className="relative w-full cursor-pointer border-2 border-border bg-card p-5 text-left transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          <AnimatedContent ready={introDone} delay={0.21} className="hidden lg:block absolute bottom-4 xl:bottom-8 right-4 xl:right-12 z-20 max-w-[310px] xl:max-w-[340px]">
+            <CalloutCard
+              href={calloutCards[3].href}
+              title={calloutCards[3].title}
+              className="relative block w-full border-2 border-border bg-card p-5 text-left"
             >
               <span className="flex items-center gap-2.5 mb-2">
                 <GraduationCap className="w-5 h-5 text-primary" />
                 <span className="text-base font-black tracking-tight">{calloutCards[3].title}</span>
-                <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                {calloutCards[3].href && <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
               </span>
               <span className="mb-3 block text-sm leading-relaxed text-muted-foreground">
                 {calloutCards[3].description}
@@ -594,33 +578,30 @@ export const Hero = memo(function Hero({ profile, details }: HeroProps) {
                   />
                 </svg>
               </span>
-            </motion.button>
-          </div>
+            </CalloutCard>
+          </AnimatedContent>
 
         </div>
 
         {/* Mobile / Tablet 2x2 Grid of Callout Cards (Harmonious borders) */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={introDone ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
-          transition={{ delay: 0.35, duration: 0.5 }}
+        <AnimatedContent
+          ready={introDone}
+          stagger={0.07}
           className="lg:hidden w-full grid grid-cols-1 sm:grid-cols-2 gap-3.5 my-4 z-30"
         >
           {calloutCards.map((card) => {
             const Icon = card.icon;
             return (
-              <button
+              <CalloutCard
                 key={card.id}
-                type="button"
-                aria-haspopup="dialog"
-                aria-label={card.title}
-                onClick={(event) => openDetails(event, card.id)}
-                className="cursor-pointer rounded-xl border border-border/80 bg-card p-4 text-left shadow-xs transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                href={card.href}
+                title={card.title}
+                className="rounded-xl border border-border/80 bg-card p-4 text-left shadow-xs"
               >
                 <span className="flex items-center gap-2 mb-1.5">
                   <Icon className="w-4 h-4 text-primary" />
                   <span className="text-sm font-bold tracking-tight">{card.title}</span>
-                  <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  {card.href && <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
                 </span>
                 <span className="mb-2.5 block text-xs leading-normal text-muted-foreground">
                   {card.description}
@@ -632,10 +613,10 @@ export const Hero = memo(function Hero({ profile, details }: HeroProps) {
                     </span>
                   ))}
                 </span>
-              </button>
+              </CalloutCard>
             );
           })}
-        </motion.div>
+        </AnimatedContent>
 
         {/* Action Controls & Social Links Bar */}
         <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-border/70 z-30">
@@ -693,7 +674,6 @@ export const Hero = memo(function Hero({ profile, details }: HeroProps) {
         </div>
 
       </div>
-      {activeCard && <HeroDetailsDialog card={activeCard} details={details[activeCard.id]} onClose={closeDetails} />}
     </section>
   );
 });

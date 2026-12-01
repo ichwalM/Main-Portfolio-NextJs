@@ -33,26 +33,6 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // JS chunks with content-hash — revalidate on deploy
-        source: '/_next/static/chunks/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable',
-          },
-        ],
-      },
-      {
-        // CSS and other static assets
-        source: '/_next/static/(css|media|fonts)/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable',
-          },
-        ],
-      },
-      {
         // Public directory assets
         source: '/(.*)\\.(svg|png|jpg|jpeg|gif|webp|avif|ico|woff|woff2)',
         headers: [
