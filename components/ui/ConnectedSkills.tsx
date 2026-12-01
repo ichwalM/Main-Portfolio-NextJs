@@ -1,10 +1,12 @@
 'use client';
 
 import { motion } from 'framer-motion';
+import { Code2 } from 'lucide-react';
 import Image from 'next/image';
 import type { Skill } from '@/types/skill';
 import { staggerContainer, staggerItem } from '@/lib/animations/variants';
 import { memo } from 'react';
+import SkillLevelBadge from './SkillLevelBadge';
 
 interface ConnectedSkillsProps {
   skills: Skill[];
@@ -20,42 +22,21 @@ const ConnectedSkills = memo(function AllSkillsGrid({ skills }: ConnectedSkillsP
     >
       {skills.map((skill, index) => (
         <motion.div
-          key={skill.name}
+          key={`${skill.name}-${index}`}
           variants={staggerItem}
           className="group border border-border hover:border-primary/40 bg-card transition-all duration-200 p-4 flex flex-col items-center gap-3 relative"
         >
-          {/* Icon */}
-          <div className="relative w-10 h-10 flex-shrink-0">
-            <Image
-              src={skill.icon}
-              alt={skill.name}
-              fill
-              loading="lazy"
-              sizes="40px"
-              className="object-contain"
-            />
+          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center">
+            {skill.icon ? (
+              <Image src={skill.icon} alt="" fill loading="lazy" sizes="40px" className="object-contain" />
+            ) : (
+              <Code2 className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+            )}
           </div>
-
-          {/* Name */}
-          <span className="text-xs font-bold text-center leading-tight group-hover:text-primary transition-colors">
+          <span className="text-center text-xs font-bold leading-tight transition-colors group-hover:text-primary">
             {skill.name}
           </span>
-
-          {/* Proficiency thin bar — CSS animation instead of whileInView */}
-          <div className="w-full h-px bg-border relative overflow-hidden">
-            <motion.div
-              className="absolute top-0 left-0 h-full bg-primary"
-              initial={{ width: 0 }}
-              whileInView={{ width: `${skill.proficiency}%` }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.8, delay: index * 0.02, ease: [0.22, 1, 0.36, 1] }}
-            />
-          </div>
-
-          {/* Percentage */}
-          <span className="text-xs text-muted-foreground/80 font-medium">
-            {skill.proficiency}%
-          </span>
+          <SkillLevelBadge level={skill.level} />
 
           {/* Left accent */}
           <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary opacity-0 group-hover:opacity-100 transition-opacity duration-200" />

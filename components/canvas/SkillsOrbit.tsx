@@ -32,7 +32,7 @@ function SkillNode({ skill, position }: { skill: Skill; position: THREE.Vector3 
       <group position={position}>
         <mesh>
           <sphereGeometry args={[0.06, 12, 12]} />
-          <meshBasicMaterial color={primary} transparent opacity={0.7 + skill.proficiency / 400} />
+          <meshBasicMaterial color={primary} transparent opacity={0.9} />
         </mesh>
         <Html center distanceFactor={8} occlude={false} className="pointer-events-none select-none">
           <span className="whitespace-nowrap px-2 py-1 bg-background/90 border border-border text-[10px] font-mono text-foreground/80 backdrop-blur-sm">

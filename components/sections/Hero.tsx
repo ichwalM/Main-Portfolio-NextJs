@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, memo, useCallback, useEffect } from 'react';
+import { useState, useRef, memo, useCallback, useEffect, useSyncExternalStore, type MouseEvent } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -15,14 +15,17 @@ import {
   Cloud,
   GraduationCap,
   ArrowRight,
+  ArrowUpRight,
   type LucideIcon,
 } from 'lucide-react';
 import type { Profile } from '@/types/profile';
-import type { About } from '@/types/about';
+import type { HeroCardId, HeroDetail } from '@/lib/hero-details';
+import HeroDetailsDialog from '@/components/ui/HeroDetailsDialog';
+import { useReducedMotion } from '@/lib/hooks/useReducedMotion';
 
 interface HeroProps {
   profile: Profile | null;
-  about?: About | null;
+  details: Record<HeroCardId, HeroDetail[]>;
 }
 
 const socialIcons: Record<string, LucideIcon> = {
@@ -32,32 +35,43 @@ const socialIcons: Record<string, LucideIcon> = {
   instagram: Instagram,
 };
 
-export const Hero = memo(function Hero({ profile, about }: HeroProps) {
+function getFinePointer() {
+  return window.matchMedia('(pointer: fine)').matches;
+}
+
+function subscribeToFinePointer(callback: () => void) {
+  const query = window.matchMedia('(pointer: fine)');
+  query.addEventListener('change', callback);
+  return () => query.removeEventListener('change', callback);
+}
+
+export const Hero = memo(function Hero({ profile, details }: HeroProps) {
   const name = profile?.name || 'Ichwal';
   const resumeLink = profile?.resume_link;
   const socialLinks = profile?.social_links || {};
-  const gpa = about?.GPA || '3.90';
-  const univ = about?.about_univ ? about.about_univ.split('-')[0].trim() : 'Universitas Muslim Indonesia';
-
-  // Dynamic profile photo from backend CMS with local fallback
-  const [imageSrc, setImageSrc] = useState<string>(
-    profile?.hero_image || '/ichwal-cutout.webp'
-  );
-
-  useEffect(() => {
-    if (profile?.hero_image) {
-      setImageSrc(profile.hero_image);
-    }
-  }, [profile?.hero_image]);
+  const heroImage = profile?.hero_image;
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const imageSrc = heroImage && heroImage !== failedImage ? heroImage : '/ichwal-cutout.webp';
 
   // State for card interactions
-  const [activeCard, setActiveCard] = useState<number | null>(null);
-  const [isPointerFine, setIsPointerFine] = useState(false);
+  const [activeCardId, setActiveCardId] = useState<HeroCardId | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  function openDetails(event: MouseEvent<HTMLButtonElement>, cardId: HeroCardId) {
+    triggerRef.current = event.currentTarget;
+    setActiveCardId(cardId);
+  }
+
+  function closeDetails() {
+    setActiveCardId(null);
+    triggerRef.current?.focus({ preventScroll: true });
+  }
+
+  const isPointerFine = useSyncExternalStore(subscribeToFinePointer, getFinePointer, () => false);
+  const reducedMotion = useReducedMotion();
   const [introDone, setIntroDone] = useState(false);
 
   useEffect(() => {
-    setIsPointerFine(window.matchMedia('(pointer: fine)').matches);
-
     const handleIntroDone = () => setIntroDone(true);
     window.addEventListener('portfolio_intro_complete', handleIntroDone);
     const fallbackTimer = setTimeout(() => setIntroDone(true), 2400);
@@ -83,13 +97,13 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
   const translateY = useTransform(smoothY, [-350, 350], [-6, 6]);
 
   const handleMouseMove = useCallback((e: React.MouseEvent<HTMLElement>) => {
-    if (!isPointerFine || !containerRef.current) return;
+    if (!isPointerFine || reducedMotion || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
     mouseX.set(e.clientX - centerX);
     mouseY.set(e.clientY - centerY);
-  }, [isPointerFine, mouseX, mouseY]);
+  }, [isPointerFine, reducedMotion, mouseX, mouseY]);
 
   const handleMouseLeave = useCallback(() => {
     mouseX.set(0);
@@ -99,42 +113,39 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
   // Pointing containers data matching mockup in frontend/docs/design/home-section.png
   const calloutCards = [
     {
-      id: 1,
+      id: 'full-stack',
+      link: { href: '/projects', label: 'Explore projects' },
       title: 'Full Stack Engineer',
-      role: 'Core Architecture',
       description: 'Building end-to-end web apps with Laravel, Next.js, and TypeScript. Focus on clean code and scalable architecture.',
       icon: Code2,
       tags: ['Laravel', 'Next.js', 'TypeScript', 'REST APIs'],
-      position: 'top-left',
     },
     {
-      id: 2,
+      id: 'devops',
+      link: { href: '#experience', label: 'View experience' },
       title: 'DevOps & SysAdmin',
-      role: 'Infrastructure & Automation',
       description: 'CI/CD pipeline automation, Docker containerization, Ubuntu Server tuning, and reliable cloud deployments.',
       icon: Server,
       tags: ['Docker', 'CI/CD', 'Ubuntu Server', 'Nginx', 'DevOps'],
-      position: 'bottom-left',
     },
     {
-      id: 3,
+      id: 'cloud-ai',
+      link: { href: '#certificates', label: 'View certificates' },
       title: 'Cloud & AI Solutions',
-      role: 'Modern Cloud & GenAI',
-      description: '15+ Google Cloud badges. Gemini API integration, Vertex AI apps, Docker containerization, and automation.',
+      description: 'Google Cloud credentials and applications built with Gemini and Vertex AI.',
       icon: Cloud,
-      tags: ['15+ GCP Badges', 'Gemini AI', 'Vertex AI', 'Docker'],
-      position: 'top-right',
+      tags: ['Google Cloud', 'Gemini AI', 'Vertex AI'],
     },
     {
-      id: 4,
+      id: 'education',
+      link: { href: '#about', label: 'About me' },
       title: 'Informatics Engineering',
-      role: `GPA ${gpa} · ${univ}`,
-      description: `Informatics student at UMI with 3.90 GPA. Active open-source builder, tech speaker, and available for work.`,
+      description: 'Academic background in informatics engineering.',
       icon: GraduationCap,
-      tags: [`GPA ${gpa}`, 'Active Speaker', 'Open to Work'],
-      position: 'bottom-right',
+      tags: [],
     },
-  ];
+  ] satisfies { id: HeroCardId; title: string; description: string; tags: string[]; icon: LucideIcon; link: { href: string; label: string } }[];
+  const activeCard = calloutCards.find((card) => card.id === activeCardId);
 
   return (
     <section
@@ -155,7 +166,7 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
           className="w-full flex flex-col sm:flex-row justify-between items-center gap-2 sm:gap-4 px-2 sm:px-4 text-center sm:text-left"
         >
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <span className="w-2.5 h-2.5 bg-primary rounded-full inline-block animate-pulse shrink-0" />
+            <span className="w-2.5 h-2.5 bg-primary rounded-full inline-block motion-safe:animate-pulse shrink-0" />
             <h1 className="text-lg sm:text-2xl md:text-3xl font-black tracking-tight uppercase">
               {name}
               <span className="text-muted-foreground text-xs sm:text-base font-medium normal-case tracking-normal ml-2 sm:ml-3">
@@ -208,7 +219,7 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
             >
               <motion.div
                 className="flex shrink-0 items-center gap-6 sm:gap-8 whitespace-nowrap"
-                animate={{ x: ['0%', '-50%'] }}
+                animate={reducedMotion ? { x: 0 } : { x: ['0%', '-50%'] }}
                 transition={{ duration: 34, repeat: Infinity, ease: 'linear' }}
               >
                 {[...Array(4)].map((_, i) => (
@@ -237,7 +248,7 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
             >
               <motion.div
                 className="flex shrink-0 items-center gap-6 sm:gap-8 whitespace-nowrap"
-                animate={{ x: ['-50%', '0%'] }}
+                animate={reducedMotion ? { x: 0 } : { x: ['-50%', '0%'] }}
                 transition={{ duration: 34, repeat: Infinity, ease: 'linear' }}
               >
                 {[...Array(4)].map((_, i) => (
@@ -277,11 +288,11 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
             initial={{ opacity: 0, scale: 0.90, y: 35 }}
             animate={introDone ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.90, y: 35 }}
             transition={{ duration: 0.8, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-30 flex flex-col items-center justify-center pointer-events-auto"
+            className="relative z-30 flex flex-col items-center justify-center pointer-events-none"
           >
             {/* Gentle idle float animation */}
             <motion.div
-              animate={{ y: [0, -8, 0] }}
+              animate={reducedMotion ? { y: 0 } : { y: [0, -8, 0] }}
               transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
               className="relative flex flex-col items-center"
             >
@@ -303,7 +314,7 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
                   priority
                   sizes="(max-width: 640px) 320px, (max-width: 768px) 460px, (max-width: 1024px) 540px, (max-width: 1280px) 620px, 740px"
                   className="object-contain object-bottom select-none pointer-events-none"
-                  onError={() => setImageSrc('/ichwal-cutout.webp')}
+                  onError={() => { if (heroImage && imageSrc === heroImage) setFailedImage(heroImage); }}
                 />
               </div>
 
@@ -314,7 +325,7 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
                 transition={{ delay: 0.5, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                 className="mt-[-16px] sm:mt-[-20px] z-40 px-4 sm:px-6 py-2 sm:py-2.5 rounded-full sm:rounded-none bg-card text-foreground border border-border sm:border-2 font-bold text-xs sm:text-sm tracking-tight flex items-center gap-2 sm:gap-2.5 shadow-sm max-w-[90vw] truncate"
               >
-                <span className="w-2 h-2 bg-primary rounded-full animate-pulse shrink-0" />
+                <span className="w-2 h-2 bg-primary rounded-full motion-safe:animate-pulse shrink-0" />
                 <span className="truncate">ICHWAL · FULL STACK &amp; DEVOPS ENGINEER</span>
               </motion.div>
             </motion.div>
@@ -328,35 +339,34 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
 
           {/* CARD 1: TOP LEFT — Full Stack Engineer */}
           <div className="hidden lg:block absolute top-4 xl:top-8 left-4 xl:left-12 z-20 max-w-[310px] xl:max-w-[340px]">
-            <motion.div
-              initial={{ opacity: 0, x: -35, y: -15, scale: 0.96 }}
-              animate={introDone ? { opacity: 1, x: 0, y: 0, scale: 1 } : { opacity: 0, x: -35, y: -15, scale: 0.96 }}
+            <motion.button
+              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: -35, y: -15, scale: 0.96 }}
+              animate={reducedMotion ? { opacity: 1, x: 0, y: 0, scale: 1 } : introDone ? { opacity: 1, x: 0, y: 0, scale: 1 } : { opacity: 0, x: -35, y: -15, scale: 0.96 }}
               transition={{ delay: 0.3, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              onMouseEnter={() => setActiveCard(1)}
-              onMouseLeave={() => setActiveCard(null)}
-              className={`relative p-5 bg-card border-2 transition-colors duration-200 ${
-                activeCard === 1
-                  ? 'border-primary ring-2 ring-primary/40'
-                  : 'border-border hover:border-primary/60'
-              }`}
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={calloutCards[0].title}
+              onClick={(event) => openDetails(event, calloutCards[0].id)}
+              className="relative w-full cursor-pointer border-2 border-border bg-card p-5 text-left transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <div className="flex items-center gap-2.5 mb-2">
+              <span className="flex items-center gap-2.5 mb-2">
                 <Code2 className="w-5 h-5 text-primary" />
-                <h3 className="text-base font-black tracking-tight">{calloutCards[0].title}</h3>
-              </div>
-              <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+                <span className="text-base font-black tracking-tight">{calloutCards[0].title}</span>
+                <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              </span>
+              <span className="mb-3 block text-sm leading-relaxed text-muted-foreground">
                 {calloutCards[0].description}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+              </span>
+              <span className="flex flex-wrap gap-1.5">
                 {calloutCards[0].tags.map((t) => (
                   <span key={t} className="px-2 py-0.5 bg-muted text-xs font-semibold text-foreground">
                     {t}
                   </span>
                 ))}
-              </div>
+              </span>
 
               {/* Technical Angular Arrow (Behind the Person, Staged SVG Draw Animation) */}
-              <div className="absolute left-full top-1/2 -translate-y-1/2 pointer-events-none w-40 xl:w-52 h-24 overflow-visible">
+              <span aria-hidden="true" className="absolute left-full top-1/2 -translate-y-1/2 pointer-events-none w-40 xl:w-52 h-24 overflow-visible">
                 <svg className="w-full h-full overflow-visible" viewBox="0 0 150 80" fill="none">
                   <motion.rect
                     x="0"
@@ -388,41 +398,40 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
                     className="transition-colors origin-center"
                   />
                 </svg>
-              </div>
-            </motion.div>
+              </span>
+            </motion.button>
           </div>
 
           {/* CARD 2: BOTTOM LEFT — DevOps & SysAdmin */}
           <div className="hidden lg:block absolute bottom-4 xl:bottom-8 left-4 xl:left-12 z-20 max-w-[310px] xl:max-w-[340px]">
-            <motion.div
-              initial={{ opacity: 0, x: -35, y: 15, scale: 0.96 }}
-              animate={introDone ? { opacity: 1, x: 0, y: 0, scale: 1 } : { opacity: 0, x: -35, y: 15, scale: 0.96 }}
+            <motion.button
+              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: -35, y: 15, scale: 0.96 }}
+              animate={reducedMotion ? { opacity: 1, x: 0, y: 0, scale: 1 } : introDone ? { opacity: 1, x: 0, y: 0, scale: 1 } : { opacity: 0, x: -35, y: 15, scale: 0.96 }}
               transition={{ delay: 0.4, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              onMouseEnter={() => setActiveCard(2)}
-              onMouseLeave={() => setActiveCard(null)}
-              className={`relative p-5 bg-card border-2 transition-colors duration-200 ${
-                activeCard === 2
-                  ? 'border-primary ring-2 ring-primary/40'
-                  : 'border-border hover:border-primary/60'
-              }`}
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={calloutCards[1].title}
+              onClick={(event) => openDetails(event, calloutCards[1].id)}
+              className="relative w-full cursor-pointer border-2 border-border bg-card p-5 text-left transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <div className="flex items-center gap-2.5 mb-2">
+              <span className="flex items-center gap-2.5 mb-2">
                 <Server className="w-5 h-5 text-primary" />
-                <h3 className="text-base font-black tracking-tight">{calloutCards[1].title}</h3>
-              </div>
-              <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+                <span className="text-base font-black tracking-tight">{calloutCards[1].title}</span>
+                <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              </span>
+              <span className="mb-3 block text-sm leading-relaxed text-muted-foreground">
                 {calloutCards[1].description}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+              </span>
+              <span className="flex flex-wrap gap-1.5">
                 {calloutCards[1].tags.map((t) => (
                   <span key={t} className="px-2 py-0.5 bg-muted text-xs font-semibold text-foreground">
                     {t}
                   </span>
                 ))}
-              </div>
+              </span>
 
               {/* Technical Angular Arrow (Behind the Person, Staged SVG Draw Animation) */}
-              <div className="absolute left-full top-1/2 -translate-y-1/2 pointer-events-none w-40 xl:w-52 h-24 overflow-visible">
+              <span aria-hidden="true" className="absolute left-full top-1/2 -translate-y-1/2 pointer-events-none w-40 xl:w-52 h-24 overflow-visible">
                 <svg className="w-full h-full overflow-visible" viewBox="0 0 150 80" fill="none">
                   <motion.rect
                     x="0"
@@ -454,41 +463,40 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
                     className="transition-colors origin-center"
                   />
                 </svg>
-              </div>
-            </motion.div>
+              </span>
+            </motion.button>
           </div>
 
           {/* CARD 3: TOP RIGHT — Cloud & AI Solutions */}
           <div className="hidden lg:block absolute top-4 xl:top-8 right-4 xl:right-12 z-20 max-w-[310px] xl:max-w-[340px]">
-            <motion.div
-              initial={{ opacity: 0, x: 35, y: -15, scale: 0.96 }}
-              animate={introDone ? { opacity: 1, x: 0, y: 0, scale: 1 } : { opacity: 0, x: 35, y: -15, scale: 0.96 }}
+            <motion.button
+              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: 35, y: -15, scale: 0.96 }}
+              animate={reducedMotion ? { opacity: 1, x: 0, y: 0, scale: 1 } : introDone ? { opacity: 1, x: 0, y: 0, scale: 1 } : { opacity: 0, x: 35, y: -15, scale: 0.96 }}
               transition={{ delay: 0.35, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              onMouseEnter={() => setActiveCard(3)}
-              onMouseLeave={() => setActiveCard(null)}
-              className={`relative p-5 bg-card border-2 transition-colors duration-200 ${
-                activeCard === 3
-                  ? 'border-primary ring-2 ring-primary/40'
-                  : 'border-border hover:border-primary/60'
-              }`}
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={calloutCards[2].title}
+              onClick={(event) => openDetails(event, calloutCards[2].id)}
+              className="relative w-full cursor-pointer border-2 border-border bg-card p-5 text-left transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <div className="flex items-center gap-2.5 mb-2">
+              <span className="flex items-center gap-2.5 mb-2">
                 <Cloud className="w-5 h-5 text-primary" />
-                <h3 className="text-base font-black tracking-tight">{calloutCards[2].title}</h3>
-              </div>
-              <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+                <span className="text-base font-black tracking-tight">{calloutCards[2].title}</span>
+                <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              </span>
+              <span className="mb-3 block text-sm leading-relaxed text-muted-foreground">
                 {calloutCards[2].description}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+              </span>
+              <span className="flex flex-wrap gap-1.5">
                 {calloutCards[2].tags.map((t) => (
                   <span key={t} className="px-2 py-0.5 bg-muted text-xs font-semibold text-foreground">
                     {t}
                   </span>
                 ))}
-              </div>
+              </span>
 
               {/* Technical Angular Arrow (Behind the Person, Staged SVG Draw Animation) */}
-              <div className="absolute right-full top-1/2 -translate-y-1/2 pointer-events-none w-40 xl:w-52 h-24 overflow-visible">
+              <span aria-hidden="true" className="absolute right-full top-1/2 -translate-y-1/2 pointer-events-none w-40 xl:w-52 h-24 overflow-visible">
                 <svg className="w-full h-full overflow-visible" viewBox="0 0 150 80" fill="none">
                   <motion.rect
                     x="145.5"
@@ -520,41 +528,40 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
                     className="transition-colors origin-center"
                   />
                 </svg>
-              </div>
-            </motion.div>
+              </span>
+            </motion.button>
           </div>
 
           {/* CARD 4: BOTTOM RIGHT — Informatics Engineering */}
           <div className="hidden lg:block absolute bottom-4 xl:bottom-8 right-4 xl:right-12 z-20 max-w-[310px] xl:max-w-[340px]">
-            <motion.div
-              initial={{ opacity: 0, x: 35, y: 15, scale: 0.96 }}
-              animate={introDone ? { opacity: 1, x: 0, y: 0, scale: 1 } : { opacity: 0, x: 35, y: 15, scale: 0.96 }}
+            <motion.button
+              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: 35, y: 15, scale: 0.96 }}
+              animate={reducedMotion ? { opacity: 1, x: 0, y: 0, scale: 1 } : introDone ? { opacity: 1, x: 0, y: 0, scale: 1 } : { opacity: 0, x: 35, y: 15, scale: 0.96 }}
               transition={{ delay: 0.45, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              onMouseEnter={() => setActiveCard(4)}
-              onMouseLeave={() => setActiveCard(null)}
-              className={`relative p-5 bg-card border-2 transition-colors duration-200 ${
-                activeCard === 4
-                  ? 'border-primary ring-2 ring-primary/40'
-                  : 'border-border hover:border-primary/60'
-              }`}
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={calloutCards[3].title}
+              onClick={(event) => openDetails(event, calloutCards[3].id)}
+              className="relative w-full cursor-pointer border-2 border-border bg-card p-5 text-left transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <div className="flex items-center gap-2.5 mb-2">
+              <span className="flex items-center gap-2.5 mb-2">
                 <GraduationCap className="w-5 h-5 text-primary" />
-                <h3 className="text-base font-black tracking-tight">{calloutCards[3].title}</h3>
-              </div>
-              <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+                <span className="text-base font-black tracking-tight">{calloutCards[3].title}</span>
+                <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              </span>
+              <span className="mb-3 block text-sm leading-relaxed text-muted-foreground">
                 {calloutCards[3].description}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+              </span>
+              <span className="flex flex-wrap gap-1.5">
                 {calloutCards[3].tags.map((t) => (
                   <span key={t} className="px-2 py-0.5 bg-muted text-xs font-semibold text-foreground">
                     {t}
                   </span>
                 ))}
-              </div>
+              </span>
 
               {/* Technical Angular Arrow (Behind the Person, Staged SVG Draw Animation) */}
-              <div className="absolute right-full top-1/2 -translate-y-1/2 pointer-events-none w-40 xl:w-52 h-24 overflow-visible">
+              <span aria-hidden="true" className="absolute right-full top-1/2 -translate-y-1/2 pointer-events-none w-40 xl:w-52 h-24 overflow-visible">
                 <svg className="w-full h-full overflow-visible" viewBox="0 0 150 80" fill="none">
                   <motion.rect
                     x="145.5"
@@ -586,8 +593,8 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
                     className="transition-colors origin-center"
                   />
                 </svg>
-              </div>
-            </motion.div>
+              </span>
+            </motion.button>
           </div>
 
         </div>
@@ -602,25 +609,30 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
           {calloutCards.map((card) => {
             const Icon = card.icon;
             return (
-              <div
+              <button
                 key={card.id}
-                className="p-4 bg-card rounded-xl border border-border/80 hover:border-primary/60 transition-colors shadow-xs"
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={card.title}
+                onClick={(event) => openDetails(event, card.id)}
+                className="cursor-pointer rounded-xl border border-border/80 bg-card p-4 text-left shadow-xs transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <div className="flex items-center gap-2 mb-1.5">
+                <span className="flex items-center gap-2 mb-1.5">
                   <Icon className="w-4 h-4 text-primary" />
-                  <h3 className="text-sm font-bold tracking-tight">{card.title}</h3>
-                </div>
-                <p className="text-xs text-muted-foreground leading-normal mb-2.5">
+                  <span className="text-sm font-bold tracking-tight">{card.title}</span>
+                  <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                </span>
+                <span className="mb-2.5 block text-xs leading-normal text-muted-foreground">
                   {card.description}
-                </p>
-                <div className="flex flex-wrap gap-1">
+                </span>
+                <span className="flex flex-wrap gap-1">
                   {card.tags.map((t) => (
                     <span key={t} className="px-2 py-0.5 bg-muted rounded-md text-[11px] font-semibold text-foreground">
                       {t}
                     </span>
                   ))}
-                </div>
-              </div>
+                </span>
+              </button>
             );
           })}
         </motion.div>
@@ -681,6 +693,7 @@ export const Hero = memo(function Hero({ profile, about }: HeroProps) {
         </div>
 
       </div>
+      {activeCard && <HeroDetailsDialog card={activeCard} details={details[activeCard.id]} onClose={closeDetails} />}
     </section>
   );
 });

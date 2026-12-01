@@ -1,7 +1,9 @@
+export type SkillLevel = 'expert' | 'intermediate' | 'beginner';
+
 export interface Skill {
   name: string;
-  proficiency: number;
-  icon: string;
+  level: SkillLevel;
+  icon: string | null;
 }
 
 export interface SkillsByCategory {

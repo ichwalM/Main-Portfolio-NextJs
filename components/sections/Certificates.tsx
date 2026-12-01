@@ -246,7 +246,7 @@ export const Certificates = memo(function Certificates({ certificates }: Certifi
                   {/* Date Footer */}
                   <div className="mt-3 pt-2 border-t border-border/60 flex items-center justify-between text-[10px] font-mono text-muted-foreground">
                     <span>
-                      {cert.issue_date ? new Date(cert.issue_date).getFullYear() : 'Verified'}
+                      {cert.issue_date ? cert.issue_date.slice(0, 4) : 'Verified'}
                     </span>
                     <span className="opacity-0 group-hover:opacity-100 text-primary transition-opacity font-bold">
                       View →
@@ -351,7 +351,7 @@ export const Certificates = memo(function Certificates({ certificates }: Certifi
                         {previewCert.issue_date && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground">
                             <Calendar className="w-3.5 h-3.5" />
-                            {formatDate(previewCert.issue_date)}
+                            {previewCert.issue_date.length === 4 ? previewCert.issue_date : formatDate(previewCert.issue_date)}
                           </span>
                         )}
                       </div>

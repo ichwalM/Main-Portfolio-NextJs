@@ -2,94 +2,36 @@
 
 import { motion } from 'framer-motion';
 import { useState, memo } from 'react';
+import { Code2 } from 'lucide-react';
 import Image from 'next/image';
-import type { SkillsByCategory } from '@/types/skill';
+import type { Skill, SkillsByCategory } from '@/types/skill';
 import { staggerContainer, staggerItem } from '@/lib/animations/variants';
 import ScrollReveal from '@/components/animations/ScrollReveal';
 import ConnectedSkills from '@/components/ui/ConnectedSkills';
+import SkillLevelBadge from '@/components/ui/SkillLevelBadge';
 
 interface SkillsProps {
   skills: SkillsByCategory;
 }
 
-// Memoized skill card to prevent re-renders during tab switch
-const SkillCard = memo(function SkillCard({ skill, index }: { skill: any; index: number }) {
+const SkillCard = memo(function SkillCard({ skill }: { skill: Skill }) {
   return (
     <motion.div
       variants={staggerItem}
-      className="group relative border border-border hover:border-primary/40 transition-all duration-300 bg-card"
+      className="group relative border border-border bg-card p-6 transition-colors hover:border-primary/40"
     >
-      <div className="p-6">
-        {/* Skill name and icon */}
-        <div className="flex justify-between items-center mb-5">
-          <div className="flex items-center gap-3">
-            <div className="relative w-9 h-9 overflow-hidden bg-surface border border-border flex items-center justify-center">
-              <Image
-                src={skill.icon}
-                alt={skill.name}
-                fill
-                loading="lazy"
-                sizes="36px"
-                className="object-contain p-1.5"
-              />
-            </div>
-            <h3 className="text-base font-bold group-hover:text-primary transition-colors duration-200">
-              {skill.name}
-            </h3>
-          </div>
-          <motion.span
-            className="text-2xl font-black text-primary"
-            initial={{ opacity: 0, scale: 0 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ delay: index * 0.05 + 0.1 }}
-          >
-            {skill.proficiency}%
-          </motion.span>
+      <div className="mb-4 flex items-center gap-3">
+        <div className="relative flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-surface">
+          {skill.icon ? (
+            <Image src={skill.icon} alt="" fill loading="lazy" sizes="36px" className="object-contain p-1.5" />
+          ) : (
+            <Code2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          )}
         </div>
-
-        {/* Progress bar */}
-        <div className="relative h-0.5 bg-border overflow-hidden">
-          <motion.div
-            className="absolute top-0 left-0 h-full bg-primary"
-            initial={{ width: 0 }}
-            whileInView={{ width: `${skill.proficiency}%` }}
-            viewport={{ once: true }}
-            transition={{
-              duration: 1.0,
-              delay: index * 0.05,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-          />
-        </div>
-
-        {/* Skill level */}
-        <div className="mt-3 flex items-center justify-between">
-          {/* CSS-based dots instead of per-dot whileInView animations */}
-          <div className="flex gap-1" aria-hidden="true">
-            {[...Array(5)].map((_, i) => (
-              <div
-                key={i}
-                className={`w-1.5 h-1.5 transition-colors duration-200 ${
-                  i < Math.ceil(skill.proficiency / 20) ? 'bg-primary' : 'bg-border'
-                }`}
-              />
-            ))}
-          </div>
-          <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">
-            {skill.proficiency >= 90
-              ? 'Expert'
-              : skill.proficiency >= 70
-              ? 'Advanced'
-              : skill.proficiency >= 50
-              ? 'Intermediate'
-              : 'Beginner'}
-          </span>
-        </div>
+        <h3 className="text-base font-bold group-hover:text-primary">{skill.name}</h3>
       </div>
-
-      {/* Left accent border on hover */}
-      <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+      <SkillLevelBadge level={skill.level} />
+      <div className="absolute inset-y-0 left-0 w-0.5 bg-primary opacity-0 transition-opacity group-hover:opacity-100" />
     </motion.div>
   );
 });
@@ -165,8 +107,8 @@ const Skills = memo(function Skills({ skills }: SkillsProps) {
               animate="visible"
               className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 w-full"
             >
-              {activeSkills.map((skill, index) => (
-                <SkillCard key={skill.name} skill={skill} index={index} />
+              {activeSkills.map((skill) => (
+                <SkillCard key={skill.name} skill={skill} />
               ))}
             </motion.div>
           )}

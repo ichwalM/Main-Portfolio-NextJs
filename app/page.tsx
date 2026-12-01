@@ -8,9 +8,9 @@ import { getBlogPosts } from '@/lib/api/blog';
 import { getCertificates } from '@/lib/api/certificates';
 import Link from 'next/link';
 import { ArrowRight, Mail, MapPin, Clock } from 'lucide-react';
-import { VelocityScroll } from '@/components/ui/scroll-based-velocity';
 import { getGithubStats } from '@/lib/api/github';
 import { getAbout } from '@/lib/api/about';
+import { getHeroDetails } from '@/lib/hero-details';
 import FooterSocialLinks from '@/components/layout/FooterSocialLinks';
 
 // Server Component dynamic imports (ssr: true)
@@ -104,7 +104,7 @@ export default async function Home() {
       <PersonJsonLd profile={profile} about={about} />
 
       {/* Hero Section — Realizes mockup in frontend/docs/design/home-section.png */}
-      <Hero profile={profile} about={about} />
+      <Hero profile={profile} details={getHeroDetails({ projects, experiences, certificates, about })} />
 
       {/* About Section */}
       <Suspense fallback={<SectionSkeleton />}>
