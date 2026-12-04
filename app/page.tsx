@@ -38,8 +38,8 @@ export async function generateMetadata(): Promise<Metadata> {
     getAbout().catch(() => null),
   ]);
 
-  const title = profile?.name ? `${profile.name} - Full Stack Developer & DevOps Engineer` : 'Ichwal - Full Stack Developer & DevOps Engineer';
-  const description = about?.about_deskripsi || profile?.bio || 'Passionate Full Stack Developer and DevOps Engineer specializing in modern web technologies and resilient cloud infrastructure.';
+  const title = profile?.name ? `${profile.name} — DevOps Engineer & System Builder` : 'Ichwal — DevOps Engineer & System Builder';
+  const description = about?.about_deskripsi || profile?.bio || 'DevOps Engineer & System Builder focused on Linux infrastructure, CI/CD automation, and reliable web systems.';
   const image = '/ichwal-cutout.webp';
 
   return {
@@ -180,7 +180,7 @@ export default async function Home() {
               </h2>
             </div>
             <p data-contact-sub className="text-muted-foreground text-base max-w-xl">
-              Have a project in mind, need infrastructure support, or want to discuss full-stack solutions? Let&apos;s connect.
+              Have a project in mind, need infrastructure support, or want to discuss web systems and automation? Let&apos;s connect.
             </p>
           </div>
 

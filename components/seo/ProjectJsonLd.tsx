@@ -18,7 +18,7 @@ export default function ProjectJsonLd({ project, url }: ProjectJsonLdProps) {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: project.title,
-    description: project.description || `${project.title} — a project by Ichwal, Full Stack Developer from Makassar, Indonesia.`,
+    description: project.description || `${project.title} — a project by Ichwal, DevOps Engineer & System Builder from Makassar, Indonesia.`,
     url,
     image: project.thumbnail || 'https://walldev.my.id/og-image.jpg',
     datePublished: project.published_at || project.created_at,
@@ -33,7 +33,7 @@ export default function ProjectJsonLd({ project, url }: ProjectJsonLdProps) {
       '@type': 'Person',
       name: 'Ichwal',
       url: 'https://walldev.my.id',
-      jobTitle: 'Full Stack Developer',
+      jobTitle: 'DevOps Engineer & System Builder',
       worksFor: {
         '@type': 'Organization',
         name: 'Walldev',

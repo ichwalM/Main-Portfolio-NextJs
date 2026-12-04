@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     const title = `${project.title} — Ichwal Portfolio`;
     const description = project.description
       ? `${project.description.slice(0, 155)}...`
-      : `${project.title} adalah project oleh Ichwal, Full Stack Developer dari Makassar, Indonesia. Dibangun dengan ${techStack.join(', ')}.`;
+      : `${project.title} adalah project oleh Ichwal, DevOps Engineer & System Builder dari Makassar, Indonesia. Dibangun dengan ${techStack.join(', ')}.`;
     const image = project.thumbnail || 'https://walldev.my.id/og-image.jpg';
     const url = `https://walldev.my.id/projects/${slug}`;
 

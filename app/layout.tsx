@@ -28,10 +28,10 @@ const dmMono = DM_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL('https://walldev.my.id'),
   title: {
-    default: 'Ichwal — Full Stack Developer & DevOps Engineer | Portfolio',
+    default: 'Ichwal — DevOps Engineer & System Builder | Portfolio',
     template: 'Ichwal | %s',
   },
-  description: 'Portfolio resmi Ichwal — Full Stack Developer dan DevOps Engineer dari Makassar, Indonesia. Spesialis Laravel, React, Next.js, Docker, CI/CD, dan cloud infrastructure.',
+  description: 'Portfolio resmi Ichwal — DevOps Engineer & System Builder dari Makassar, Indonesia. Fokus pada infrastruktur Linux, Docker, CI/CD, dan web systems dengan Laravel, React, dan Next.js.',
   keywords: [
     // Nama / Branding
     'Ichwal',
@@ -74,21 +74,21 @@ export const metadata: Metadata = {
     locale: 'id_ID',
     url: 'https://walldev.my.id',
     siteName: 'Ichwal Portfolio',
-    title: 'Ichwal — Full Stack Developer & DevOps Engineer',
-    description: 'Portfolio resmi Ichwal — Full Stack Developer dan DevOps Engineer dari Makassar, Indonesia.',
+    title: 'Ichwal — DevOps Engineer & System Builder',
+    description: 'Portfolio resmi Ichwal — DevOps Engineer & System Builder dari Makassar, Indonesia.',
     images: [
       {
         url: '/og-image.jpg',
         width: 1200,
         height: 630,
-        alt: 'Ichwal — Full Stack Developer Portfolio',
+        alt: 'Ichwal — DevOps Engineer & System Builder Portfolio',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Ichwal — Full Stack Developer & DevOps Engineer',
-    description: 'Portfolio resmi Ichwal — Full Stack Developer dan DevOps Engineer dari Makassar, Indonesia.',
+    title: 'Ichwal — DevOps Engineer & System Builder',
+    description: 'Portfolio resmi Ichwal — DevOps Engineer & System Builder dari Makassar, Indonesia.',
     images: ['/og-image.jpg'],
   },
   robots: {

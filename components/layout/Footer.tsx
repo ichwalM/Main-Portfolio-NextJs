@@ -40,7 +40,7 @@ export default async function Footer() {
               </h3>
             </div>
             <p className="text-muted-foreground text-sm leading-relaxed">
-              Full Stack Developer passionate about creating performant and purposeful web experiences.
+              DevOps Engineer &amp; System Builder focused on reliable infrastructure, automation, and practical web systems.
             </p>
           </div>
 

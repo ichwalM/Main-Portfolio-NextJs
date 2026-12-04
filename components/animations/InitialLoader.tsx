@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ensureGsapRegistered, gsap, hasSeenIntro, markIntroSeen } from '@/lib/animations/gsap';
 
 const emptySubscribe = () => () => {};
@@ -17,6 +17,47 @@ function finishIntro(onDone?: () => void) {
   onDone?.();
 }
 
+/**
+ * Builds an evenodd SVG path with a fullscreen outer rectangle and scaled
+ * geometric I + C cutouts at center (cx, cy). Avoids SVG <mask> element
+ * raster-tiling / bounding-box clip bugs in Chromium/Blink.
+ */
+function buildICPortalPath(scale: number, cx = 0, cy = -45): string {
+  const tx = (x: number) => ((x - 42) * scale + cx).toFixed(1);
+  const ty = (y: number) => ((y - 40) * scale + cy).toFixed(1);
+  const ts = (d: number) => (d * scale).toFixed(1);
+
+  const outer = 'M -3000 -3000 H 3000 V 3000 H -3000 Z';
+
+  // Exact geometric I bar from logo_ic_badge
+  const iPath = `M ${tx(21)} ${ty(26)} H ${tx(28.5)} V ${ty(54)} H ${tx(21)} Z`;
+
+  // Exact geometric C arc from logo_ic_badge
+  const cPath = [
+    `M ${tx(57.5)} ${ty(34.8)}`,
+    `C ${tx(55.4)} ${ty(31.4)} ${tx(52.1)} ${ty(29.8)} ${tx(48.2)} ${ty(29.8)}`,
+    `C ${tx(42.2)} ${ty(29.8)} ${tx(38.2)} ${ty(34.1)} ${tx(38.2)} ${ty(40)}`,
+    `C ${tx(38.2)} ${ty(45.9)} ${tx(42.2)} ${ty(50.2)} ${tx(48.2)} ${ty(50.2)}`,
+    `C ${tx(52.1)} ${ty(50.2)} ${tx(55.4)} ${ty(48.6)} ${tx(57.5)} ${ty(45.2)}`,
+    `L ${tx(63.3)} ${ty(48.8)}`,
+    `C ${tx(60.1)} ${ty(54.1)} ${tx(54.7)} ${ty(56.6)} ${tx(48.1)} ${ty(56.6)}`,
+    `C ${tx(37.8)} ${ty(56.6)} ${tx(30.8)} ${ty(49.6)} ${tx(30.8)} ${ty(40)}`,
+    `C ${tx(30.8)} ${ty(30.4)} ${tx(37.8)} ${ty(23.4)} ${tx(48.1)} ${ty(23.4)}`,
+    `C ${tx(54.7)} ${ty(23.4)} ${tx(60.1)} ${ty(25.9)} ${tx(63.3)} ${ty(31.2)}`,
+    'Z',
+  ].join(' ');
+
+  void ts;
+  return `${outer} ${iPath} ${cPath}`;
+}
+
+/**
+ * 5-phase signature preloader:
+ * Phase 01 — Geometric Formation: separated IC fragments assemble into the IC mark.
+ * Phase 02 — Identity Reveal: complete squircle IC emblem + ICHWAL wordmark lock in.
+ * Phase 03 — Mask Transformation: IC silhouette expands as a crisp evenodd vector cutout
+ *            revealing the live Hero portrait directly through the IC shapes before dissolving.
+ */
 export default function InitialLoader() {
   const isClient = useSyncExternalStore(
     emptySubscribe,
@@ -26,24 +67,69 @@ export default function InitialLoader() {
   const [dismissed, setDismissed] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const badgeRef = useRef<HTMLDivElement>(null);
-  const wordmarkRef = useRef<HTMLDivElement>(null);
-  const lineRef = useRef<HTMLDivElement>(null);
-  const portalHoleRef = useRef<SVGRectElement>(null);
-  const sqStrokeRef = useRef<SVGRectElement>(null);
+  const iFragRef = useRef<SVGGElement>(null);
+  const cTopFragRef = useRef<SVGPathElement>(null);
+  const cBotFragRef = useRef<SVGPathElement>(null);
   const sqFillRef = useRef<SVGRectElement>(null);
+  const sqStrokeRef = useRef<SVGRectElement>(null);
   const glowRef = useRef<SVGCircleElement>(null);
-  const iStrokeRef = useRef<SVGPathElement>(null);
-  const cStrokeRef = useRef<SVGPathElement>(null);
   const iFillRef = useRef<SVGPathElement>(null);
   const cFillRef = useRef<SVGPathElement>(null);
   const dotRef = useRef<SVGCircleElement>(null);
+  const wordmarkWrapRef = useRef<HTMLDivElement>(null);
+  const wordmarkRef = useRef<HTMLDivElement>(null);
+  const kickerRef = useRef<HTMLParagraphElement>(null);
+  const skipHintRef = useRef<HTMLButtonElement>(null);
+  const curtainPathRef = useRef<SVGPathElement>(null);
+  const timelineRef = useRef<gsap.core.Timeline | null>(null);
+  const skippingRef = useRef(false);
 
   const shouldShow =
     isClient &&
     !dismissed &&
     !hasSeenIntro() &&
     !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const triggerSkip = useCallback(() => {
+    if (skippingRef.current) return;
+    skippingRef.current = true;
+
+    const root = rootRef.current;
+    const curtainPath = curtainPathRef.current;
+    timelineRef.current?.kill();
+
+    document.documentElement.dataset.introComplete = '1';
+    window.dispatchEvent(new Event('portfolio_intro_complete'));
+
+    if (!root || !curtainPath) {
+      finishIntro(() => setDismissed(true));
+      return;
+    }
+
+    const proxy = { s: 1.5 };
+    gsap.to([badgeRef.current, wordmarkWrapRef.current, skipHintRef.current], {
+      opacity: 0,
+      duration: 0.14,
+      ease: 'power2.out',
+    });
+    gsap.to(proxy, {
+      s: 16,
+      duration: 0.36,
+      ease: 'expo.out',
+      onUpdate: () => {
+        curtainPath.setAttribute('d', buildICPortalPath(proxy.s));
+      },
+    });
+    gsap.to(root, {
+      opacity: 0,
+      duration: 0.28,
+      delay: 0.12,
+      ease: 'power2.out',
+      onComplete: () => finishIntro(() => setDismissed(true)),
+    });
+  }, []);
 
   useEffect(() => {
     if (!isClient) return;
@@ -61,7 +147,8 @@ export default function InitialLoader() {
 
     const root = rootRef.current;
     const badge = badgeRef.current;
-    if (!root || !badge) {
+    const curtainPath = curtainPathRef.current;
+    if (!root || !badge || !curtainPath) {
       const t = window.setTimeout(() => finishIntro(() => setDismissed(true)), 0);
       return () => window.clearTimeout(t);
     }
@@ -74,214 +161,221 @@ export default function InitialLoader() {
       window.dispatchEvent(new Event('portfolio_intro_complete'));
     };
 
-    // Failsafe guarantee so the preloader can never stall page access
     const failsafeTimer = window.setTimeout(() => {
       finishIntro(() => setDismissed(true));
-    }, 1850);
+    }, 2500);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
+        triggerSkip();
+      }
+    };
+    const onWheelSkip = () => triggerSkip();
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || skippingRef.current || !stageRef.current) return;
+      const nx = (e.clientX / window.innerWidth - 0.5) * 14;
+      const ny = (e.clientY / window.innerHeight - 0.5) * 10;
+      gsap.to(stageRef.current, {
+        x: nx,
+        y: ny,
+        duration: 0.45,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      });
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('wheel', onWheelSkip, { passive: true, once: true });
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
 
     const ctx = gsap.context(() => {
-      const strokeRefs = [sqStrokeRef.current, iStrokeRef.current, cStrokeRef.current].filter(
-        Boolean
-      ) as SVGGeometryElement[];
-
-      strokeRefs.forEach((el) => {
-        const len = el.getTotalLength();
-        gsap.set(el, {
-          strokeDasharray: len,
-          strokeDashoffset: len,
-          opacity: 1,
-        });
-      });
-
-      gsap.set([sqFillRef.current, iFillRef.current, cFillRef.current], { opacity: 0 });
-      gsap.set(glowRef.current, { opacity: 0, scale: 0.6, transformOrigin: '40px 40px' });
-      gsap.set(dotRef.current, { opacity: 0, scale: 0, transformOrigin: '62px 18px' });
-      gsap.set(wordmarkRef.current, { yPercent: 110, opacity: 0 });
-      gsap.set(lineRef.current, { scaleX: 0, transformOrigin: 'center center' });
-      gsap.set(portalHoleRef.current, {
-        scale: 0,
-        transformOrigin: '50% 50%',
-      });
-
-      // Measure navbar IC logo target for shared-element dock
-      const navLogoEl = document.querySelector<HTMLElement>('[data-navbar-ic-logo]');
-      const badgeRect = badge.getBoundingClientRect();
-      const targetRect = navLogoEl?.getBoundingClientRect();
-
-      if (navLogoEl) {
-        gsap.set(navLogoEl, { opacity: 0 });
+      const sqEl = sqStrokeRef.current;
+      if (sqEl) {
+        const len = sqEl.getTotalLength();
+        gsap.set(sqEl, { strokeDasharray: len, strokeDashoffset: len, opacity: 1 });
       }
+
+      // Start curtain completely solid (zero hole)
+      curtainPath.setAttribute('d', 'M -3000 -3000 H 3000 V 3000 H -3000 Z');
+
+      gsap.set(iFragRef.current, {
+        x: -36,
+        y: 16,
+        rotation: -18,
+        scaleY: 0.38,
+        opacity: 0,
+        transformOrigin: '25px 40px',
+      });
+      gsap.set(cTopFragRef.current, {
+        x: 32,
+        y: -22,
+        rotation: 22,
+        scale: 0.7,
+        opacity: 0,
+        transformOrigin: '48px 34px',
+      });
+      gsap.set(cBotFragRef.current, {
+        x: 32,
+        y: 22,
+        rotation: -22,
+        scale: 0.7,
+        opacity: 0,
+        transformOrigin: '48px 46px',
+      });
+      gsap.set([sqFillRef.current, iFillRef.current, cFillRef.current], { opacity: 0 });
+      gsap.set(glowRef.current, { opacity: 0, scale: 0.5, transformOrigin: '40px 40px' });
+      gsap.set(dotRef.current, { opacity: 0, scale: 0, transformOrigin: '62px 18px' });
+      gsap.set(wordmarkRef.current, { yPercent: 115, opacity: 0 });
+      gsap.set(kickerRef.current, { yPercent: 115, opacity: 0 });
+      gsap.set(skipHintRef.current, { opacity: 0 });
+
+      const portalProxy = { s: 1.4 };
 
       const tl = gsap.timeline({
         onComplete: () => {
-          if (navLogoEl) {
-            gsap.set(navLogoEl, { clearProps: 'opacity' });
-          }
           finishIntro(() => setDismissed(true));
         },
       });
+      timelineRef.current = tl;
 
-      // 0.00s - 0.44s: SVG outline trace for squircle + I + C + emerald status dot
+      // PHASE 01 — Geometric Formation (0.00s -> 0.56s)
       tl.to(
-        sqStrokeRef.current,
-        { strokeDashoffset: 0, duration: 0.46, ease: 'power2.inOut' },
-        0
+        iFragRef.current,
+        { x: 0, y: 0, rotation: 0, scaleY: 1, opacity: 1, duration: 0.44, ease: 'expo.out' },
+        0.03
       )
         .to(
-          iStrokeRef.current,
-          { strokeDashoffset: 0, duration: 0.34, ease: 'power3.out' },
+          cTopFragRef.current,
+          { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1, duration: 0.46, ease: 'expo.out' },
           0.08
         )
         .to(
-          cStrokeRef.current,
-          { strokeDashoffset: 0, duration: 0.38, ease: 'power3.out' },
-          0.14
+          cBotFragRef.current,
+          { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1, duration: 0.46, ease: 'expo.out' },
+          0.11
         )
+        .to(sqEl, { strokeDashoffset: 0, duration: 0.5, ease: 'power2.inOut' }, 0.14)
         .to(
           dotRef.current,
           { opacity: 1, scale: 1, duration: 0.24, ease: 'back.out(2.2)' },
-          0.32
+          0.4
         )
-        // 0.32s - 0.64s: Solid formation + wordmark & hairline reveal
+        .to(skipHintRef.current, { opacity: 0.55, duration: 0.28 }, 0.34)
+
+        // PHASE 02 — Identity Reveal (0.48s -> 1.04s)
         .to(
           [sqFillRef.current, iFillRef.current, cFillRef.current],
-          { opacity: 1, duration: 0.28, ease: 'power2.out' },
-          0.34
+          { opacity: 1, duration: 0.26, ease: 'power2.out' },
+          0.48
         )
         .to(
           glowRef.current,
-          { opacity: 0.18, scale: 1, duration: 0.36, ease: 'power2.out' },
-          0.34
+          { opacity: 0.22, scale: 1, duration: 0.32, ease: 'power2.out' },
+          0.48
         )
         .to(
           wordmarkRef.current,
-          { yPercent: 0, opacity: 1, duration: 0.36, ease: 'expo.out' },
-          0.34
+          { yPercent: 0, opacity: 1, duration: 0.34, ease: 'expo.out' },
+          0.56
         )
         .to(
-          lineRef.current,
-          { scaleX: 1, duration: 0.38, ease: 'expo.out' },
-          0.36
+          kickerRef.current,
+          { yPercent: 0, opacity: 1, duration: 0.32, ease: 'power3.out' },
+          0.64
         )
-        // 0.72s - 1.32s: Wordmark fades cleanly, portal mask expands to reveal Hero,
-        // and the IC emblem glides smoothly into the navbar slot
+
+        // PHASE 03 — IC Vector Cutout Transformation (1.04s -> 1.88s)
+        // Squircle & wordmark fade out, leaving the IC vector aperture expanding over the Hero portrait
         .to(
-          [wordmarkRef.current, lineRef.current],
-          { opacity: 0, y: -10, duration: 0.22, ease: 'power2.in' },
-          0.72
-        );
-
-      if (targetRect && targetRect.width > 0 && badgeRect.width > 0) {
-        const dx = targetRect.left + targetRect.width / 2 - (badgeRect.left + badgeRect.width / 2);
-        const dy = targetRect.top + targetRect.height / 2 - (badgeRect.top + badgeRect.height / 2);
-        const targetScale = targetRect.width / badgeRect.width;
-
-        tl.to(
+          [wordmarkWrapRef.current, skipHintRef.current],
+          { opacity: 0, y: -10, duration: 0.18, ease: 'power2.in' },
+          1.04
+        )
+        .to(
+          [sqFillRef.current, sqStrokeRef.current, glowRef.current, dotRef.current],
+          { opacity: 0, duration: 0.18, ease: 'power2.in' },
+          1.06
+        )
+        .to(
           badge,
+          { opacity: 0, scale: 1.4, duration: 0.2, ease: 'power2.in' },
+          1.12
+        )
+        .to(
+          portalProxy,
           {
-            x: dx,
-            y: dy,
-            scale: targetScale,
-            duration: 0.56,
-            ease: 'power3.inOut',
+            s: 24,
+            duration: 0.72,
+            ease: 'power2.inOut',
+            onStart: () => {
+              curtainPath.setAttribute('d', buildICPortalPath(portalProxy.s));
+              window.setTimeout(dispatchHeroReady, 140);
+            },
+            onUpdate: () => {
+              curtainPath.setAttribute('d', buildICPortalPath(portalProxy.s));
+            },
           },
-          0.74
-        );
-      } else {
-        tl.to(
-          badge,
+          1.12
+        )
+        // Dissolve curtain smoothly only after IC aperture has expanded wide across the portrait
+        .to(
+          root,
           {
-            scale: 1.18,
             opacity: 0,
-            duration: 0.45,
-            ease: 'power3.in',
+            duration: 0.32,
+            ease: 'power2.out',
           },
-          0.74
+          1.56
         );
-      }
-
-      // Expanding geometric squircle aperture through the curtain
-      tl.to(
-        portalHoleRef.current,
-        {
-          scale: 24,
-          duration: 0.62,
-          ease: 'expo.inOut',
-          onStart: () => {
-            window.setTimeout(dispatchHeroReady, 140);
-          },
-        },
-        0.78
-      ).to(
-        root,
-        {
-          opacity: 0,
-          duration: 0.16,
-          ease: 'power1.out',
-        },
-        1.26
-      );
     }, root);
 
     return () => {
       window.clearTimeout(failsafeTimer);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('wheel', onWheelSkip);
+      window.removeEventListener('pointermove', onPointerMove);
       document.body.style.overflow = '';
-      const navLogoEl = document.querySelector<HTMLElement>('[data-navbar-ic-logo]');
-      if (navLogoEl) {
-        gsap.set(navLogoEl, { clearProps: 'opacity' });
-      }
       ctx.revert();
     };
-  }, [isClient, dismissed]);
+  }, [isClient, dismissed, triggerSkip]);
 
   if (!shouldShow) return null;
 
   return (
     <div
       ref={rootRef}
-      aria-hidden="true"
-      className="fixed inset-0 z-[999] pointer-events-auto select-none overflow-hidden"
+      onClick={triggerSkip}
+      role="presentation"
+      className="fixed inset-0 z-[999] pointer-events-auto select-none overflow-hidden cursor-pointer"
     >
-      {/* Curtain with expanding squircle SVG mask aperture */}
+      {/* Even-odd vector portal curtain (immune to SVG <mask> clip bugs) */}
       <svg
-        className="absolute inset-0 w-full h-full"
-        viewBox="0 0 1000 1000"
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        viewBox="-500 -500 1000 1000"
         preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
       >
-        <defs>
-          <mask id="ic-portal-mask">
-            <rect x="0" y="0" width="1000" height="1000" fill="white" />
-            <rect
-              ref={portalHoleRef}
-              x="440"
-              y="440"
-              width="120"
-              height="120"
-              rx="30"
-              fill="black"
-            />
-          </mask>
-        </defs>
-        <rect
-          x="0"
-          y="0"
-          width="1000"
-          height="1000"
+        <path
+          ref={curtainPathRef}
+          d="M -3000 -3000 H 3000 V 3000 H -3000 Z"
           fill="hsl(var(--background))"
-          mask="url(#ic-portal-mask)"
+          fillRule="evenodd"
         />
       </svg>
 
-      {/* Center Stage: IC Emblem Formation & Wordmark */}
-      <div className="relative z-10 w-full h-full flex flex-col items-center justify-center px-6">
+      {/* Center Stage: Geometric Formation & Identity Reveal */}
+      <div
+        ref={stageRef}
+        className="relative z-10 w-full h-full flex flex-col items-center justify-center px-6 pointer-events-none"
+      >
         <div
           ref={badgeRef}
-          className="w-20 h-20 sm:w-24 sm:h-24 relative will-change-transform drop-shadow-[0_0_24px_rgba(16,185,129,0.28)]"
+          className="w-24 h-24 sm:w-28 sm:h-28 relative will-change-transform drop-shadow-[0_0_28px_rgba(16,185,129,0.28)]"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 80 80"
-            className="w-full h-full"
+            className="w-full h-full overflow-visible"
             fill="none"
           >
             <defs>
@@ -291,15 +385,7 @@ export default function InitialLoader() {
               </linearGradient>
             </defs>
 
-            <rect
-              ref={sqFillRef}
-              x="4"
-              y="4"
-              width="72"
-              height="72"
-              rx="18"
-              fill="#0F172A"
-            />
+            <rect ref={sqFillRef} x="4" y="4" width="72" height="72" rx="18" fill="#0F172A" />
 
             <rect
               ref={sqStrokeRef}
@@ -314,51 +400,67 @@ export default function InitialLoader() {
 
             <circle ref={glowRef} cx="40" cy="40" r="22" fill="#10B981" />
 
+            {/* Phase 01 Geometric Fragments */}
+            <g ref={iFragRef}>
+              <path d="M21 26H28.5V54H21V26Z" fill="#10B981" opacity="0.9" />
+            </g>
             <path
-              ref={iFillRef}
-              d="M21 26H28.5V54H21V26Z"
-              fill="#F8FAFC"
+              ref={cTopFragRef}
+              d="M48.1 23.4C54.7 23.4 60.1 25.9 63.3 31.2L57.5 34.8C55.4 31.4 52.1 29.8 48.2 29.8C42.2 29.8 38.2 34.1 38.2 40H30.8C30.8 30.4 37.8 23.4 48.1 23.4Z"
+              fill="#34D399"
             />
             <path
-              ref={iStrokeRef}
-              d="M21 26H28.5V54H21V26Z"
-              stroke="#34D399"
-              strokeWidth="1.6"
-              strokeLinejoin="miter"
+              ref={cBotFragRef}
+              d="M38.2 40C38.2 45.9 42.2 50.2 48.2 50.2C52.1 50.2 55.4 48.6 57.5 45.2L63.3 48.8C60.1 54.1 54.7 56.6 48.1 56.6C37.8 56.6 30.8 49.6 30.8 40H38.2Z"
+              fill="#10B981"
             />
 
+            {/* Phase 02 Crisp White Monogram Fill */}
+            <path ref={iFillRef} d="M21 26H28.5V54H21V26Z" fill="#F8FAFC" />
             <path
               ref={cFillRef}
               d="M57.5 34.8C55.4 31.4 52.1 29.8 48.2 29.8C42.2 29.8 38.2 34.1 38.2 40C38.2 45.9 42.2 50.2 48.2 50.2C52.1 50.2 55.4 48.6 57.5 45.2L63.3 48.8C60.1 54.1 54.7 56.6 48.1 56.6C37.8 56.6 30.8 49.6 30.8 40C30.8 30.4 37.8 23.4 48.1 23.4C54.7 23.4 60.1 25.9 63.3 31.2L57.5 34.8Z"
               fill="#F8FAFC"
-            />
-            <path
-              ref={cStrokeRef}
-              d="M57.5 34.8C55.4 31.4 52.1 29.8 48.2 29.8C42.2 29.8 38.2 34.1 38.2 40C38.2 45.9 42.2 50.2 48.2 50.2C52.1 50.2 55.4 48.6 57.5 45.2L63.3 48.8C60.1 54.1 54.7 56.6 48.1 56.6C37.8 56.6 30.8 49.6 30.8 40C30.8 30.4 37.8 23.4 48.1 23.4C54.7 23.4 60.1 25.9 63.3 31.2L57.5 34.8Z"
-              stroke="#34D399"
-              strokeWidth="1.4"
-              strokeLinejoin="round"
             />
 
             <circle ref={dotRef} cx="62" cy="18" r="3.5" fill="#10B981" />
           </svg>
         </div>
 
-        <div className="mt-5 overflow-hidden">
-          <div
-            ref={wordmarkRef}
-            className="flex items-baseline gap-1 text-2xl sm:text-3xl font-black tracking-tighter text-foreground"
-          >
-            <span>ICHWAL</span>
-            <span className="text-primary">.</span>
+        {/* Phase 02 Controlled Wordmark & Grounded Descriptor */}
+        <div ref={wordmarkWrapRef} className="mt-5 text-center">
+          <div className="overflow-hidden">
+            <div
+              ref={wordmarkRef}
+              className="flex items-baseline justify-center gap-1 text-2xl sm:text-3xl font-black tracking-tighter text-foreground"
+            >
+              <span>ICHWAL</span>
+              <span className="text-primary">.</span>
+            </div>
+          </div>
+          <div className="overflow-hidden mt-1.5">
+            <p
+              ref={kickerRef}
+              className="text-[11px] font-mono uppercase tracking-[0.22em] text-muted-foreground"
+            >
+              DevOps Engineer · System Builder
+            </p>
           </div>
         </div>
-
-        <div
-          ref={lineRef}
-          className="mt-2.5 w-28 h-[2px] bg-gradient-to-r from-transparent via-primary to-transparent"
-        />
       </div>
+
+      {/* Subtle interactive skip prompt */}
+      <button
+        ref={skipHintRef}
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          triggerSkip();
+        }}
+        className="absolute bottom-7 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+      >
+        Click or scroll to enter
+      </button>
     </div>
   );
 }

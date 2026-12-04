@@ -41,7 +41,7 @@ export default function HeroSkeleton({ fullPage = true }: HeroSkeletonProps) {
           {/* Ribbon 1: -9deg */}
           <div className="absolute w-[180vw] -rotate-[9deg] bg-card/60 border-y border-dashed border-primary/30 py-2 sm:py-2.5 flex items-center justify-around opacity-60">
             <div className="flex items-center gap-8 text-xs sm:text-sm font-mono tracking-widest text-primary/40 uppercase">
-              <span>INITIALIZING CORE // FULL STACK DEV</span>
+              <span>INITIALIZING CORE // SYSTEM BUILDER</span>
               <span>/</span>
               <span>DEVOPS PIPELINE // DOCKER &amp; K8S</span>
               <span>/</span>
@@ -104,7 +104,7 @@ export default function HeroSkeleton({ fullPage = true }: HeroSkeletonProps) {
               {/* Center Grounding Pedestal Status Pill (Exact match with Hero.tsx) */}
               <div className="mt-[-16px] sm:mt-[-20px] z-40 px-5 sm:px-6 py-2 sm:py-2.5 bg-card border-2 border-primary/40 text-xs sm:text-sm font-mono tracking-wider text-primary flex items-center gap-2.5 shadow-sm">
                 <span className="w-2 h-2 bg-primary rounded-full animate-ping" />
-                <span className="font-bold">SYSTEM BOOT // FULL STACK &amp; DEVOPS</span>
+                <span className="font-bold">SYSTEM BOOT // DEVOPS &amp; SYSTEM BUILDER</span>
               </div>
             </div>
 

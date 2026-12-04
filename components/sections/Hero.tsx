@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, memo, useCallback, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useRef, memo, useCallback, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -23,6 +23,7 @@ import { AnimatedContent } from '@/components/animations/ReactBitsReveal';
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion';
 import { useGSAP } from '@gsap/react';
 import { ensureGsapRegistered, gsap, hasSeenIntro } from '@/lib/animations/gsap';
+import HeroAgentOrchestration from './HeroAgentOrchestration';
 
 interface HeroProps {
   profile: Profile | null;
@@ -48,7 +49,7 @@ function subscribeToFinePointer(callback: () => void) {
 
 function subscribeToIntroComplete(callback: () => void) {
   window.addEventListener('portfolio_intro_complete', callback);
-  const fallbackTimer = window.setTimeout(callback, 1950);
+  const fallbackTimer = window.setTimeout(callback, 3200);
   return () => {
     window.removeEventListener('portfolio_intro_complete', callback);
     window.clearTimeout(fallbackTimer);
@@ -93,6 +94,21 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
       document.documentElement.dataset.introComplete === '1',
     () => false
   );
+
+  // Phase 05: Activate AI Agent Orchestration right after Hero composition settles
+  const [agentsReady, setAgentsReady] = useState(false);
+
+  useEffect(() => {
+    if (introDone) {
+      const delayMs = reducedMotion ? 0 : 420;
+      const timer = window.setTimeout(() => setAgentsReady(true), delayMs);
+      return () => window.clearTimeout(timer);
+    }
+
+    // Hard safety net so orbital AI agents can never remain stuck hidden
+    const safety = window.setTimeout(() => setAgentsReady(true), 2800);
+    return () => window.clearTimeout(safety);
+  }, [introDone, reducedMotion]);
 
   // Mouse parallax motion for 3D depth on center figure
   const containerRef = useRef<HTMLElement>(null);
@@ -169,34 +185,34 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
   // Pointing containers data matching mockup in frontend/docs/design/home-section.png
   const calloutCards = [
     {
-      id: 'full-stack',
+      id: 'web-systems',
       href: '/projects',
-      title: 'Full Stack Engineer',
-      description: 'Building end-to-end web apps with Laravel, Next.js, and TypeScript. Focus on clean code and scalable architecture.',
+      title: 'Web Systems Builder',
+      description: 'Building practical web applications and backend APIs with Laravel, Next.js, and TypeScript. Focused on clean code and reliable delivery.',
       icon: Code2,
       tags: ['Laravel', 'Next.js', 'TypeScript', 'REST APIs'],
     },
     {
       id: 'devops',
       href: '#experience',
-      title: 'DevOps & SysAdmin',
-      description: 'CI/CD pipeline automation, Docker containerization, Ubuntu Server tuning, and reliable cloud deployments.',
+      title: 'DevOps & Infrastructure',
+      description: 'Automating deployments with CI/CD pipelines, Docker containers, Nginx reverse proxies, and Ubuntu Server administration.',
       icon: Server,
-      tags: ['Docker', 'CI/CD', 'Ubuntu Server', 'Nginx', 'DevOps'],
+      tags: ['Docker', 'CI/CD', 'Ubuntu Server', 'Nginx'],
     },
     {
       id: 'cloud-ai',
       href: '#certificates',
-      title: 'Cloud & AI Solutions',
-      description: 'Google Cloud credentials and applications built with Gemini and Vertex AI.',
+      title: 'Cloud & AI Tooling',
+      description: 'Google Cloud skill badges and practical workflows integrating Gemini, Vertex AI, and modern coding agents.',
       icon: Cloud,
-      tags: ['Google Cloud', 'Gemini AI', 'Vertex AI'],
+      tags: ['Google Cloud', 'Gemini', 'Vertex AI'],
     },
     {
       id: 'education',
       href: hasAbout ? '#about' : undefined,
-      title: 'Informatics Engineering',
-      description: 'Academic background in informatics engineering.',
+      title: 'Informatics Background',
+      description: 'Academic foundation in informatics engineering, computer networks, and systems troubleshooting.',
       icon: GraduationCap,
       tags: [],
     },
@@ -225,7 +241,7 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
             <h1 className="text-lg sm:text-2xl md:text-3xl font-black tracking-tight uppercase">
               {name}
               <span className="text-muted-foreground text-xs sm:text-base font-medium normal-case tracking-normal ml-2 sm:ml-3">
-                · Full Stack &amp; DevOps Engineer
+                · DevOps Engineer &amp; System Builder
               </span>
             </h1>
           </div>
@@ -281,15 +297,15 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
               >
                 {[...Array(4)].map((_, i) => (
                   <span key={i} className="flex items-center gap-6 sm:gap-8">
-                    <span>FULL STACK DEVELOPER</span>
-                    <span className="opacity-50">/</span>
                     <span>DEVOPS ENGINEER</span>
+                    <span className="opacity-50">/</span>
+                    <span>SYSTEM BUILDER</span>
                     <span className="opacity-50">/</span>
                     <span>UBUNTU SERVER MANAGEMENT</span>
                     <span className="opacity-50">/</span>
                     <span>LARAVEL &amp; NEXT.JS</span>
                     <span className="opacity-50">/</span>
-                    <span>SYSTEM ARCHITECTURE</span>
+                    <span>INFRASTRUCTURE AUTOMATION</span>
                     <span className="opacity-50">/</span>
                   </span>
                 ))}
@@ -346,9 +362,9 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
                   }
                 : {}
             }
-            initial={{ opacity: 0, scale: 0.90, y: 35 }}
-            animate={introDone ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.90, y: 35 }}
-            transition={{ duration: 0.8, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 1, scale: 1.05, y: 12 }}
+            animate={introDone ? { opacity: 1, scale: 1, y: 0 } : { opacity: 1, scale: 1.05, y: 12 }}
+            transition={{ duration: 0.75, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
             className="relative z-30 flex flex-col items-center justify-center pointer-events-none"
           >
             {/* Gentle idle float animation */}
@@ -370,12 +386,19 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
               <div className="relative w-[320px] sm:w-[440px] md:w-[520px] lg:w-[600px] xl:w-[680px] 2xl:w-[740px] h-[460px] sm:h-[580px] md:h-[680px] lg:h-[760px] xl:h-[840px] 2xl:h-[890px] drop-shadow-[0_25px_45px_rgba(0,0,0,0.5)]">
                 <Image
                   src={imageSrc}
-                  alt={`${name} — Full Stack Developer & DevOps Engineer`}
+                  alt={`${name} — DevOps Engineer & System Builder`}
                   fill
                   priority
                   sizes="(max-width: 640px) 320px, (max-width: 768px) 460px, (max-width: 1024px) 540px, (max-width: 1280px) 620px, 740px"
                   className="object-contain object-bottom select-none pointer-events-none"
                   onError={() => { if (heroImage && imageSrc === heroImage) setFailedImage(heroImage); }}
+                />
+
+                {/* Phase 05 & 06: Interactive AI Agent Orchestration anchored to the raised palm */}
+                <HeroAgentOrchestration
+                  ready={agentsReady}
+                  reducedMotion={reducedMotion}
+                  heroSectionRef={containerRef}
                 />
               </div>
 
@@ -387,7 +410,7 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
                 className="mt-[-16px] sm:mt-[-20px] z-40 px-4 sm:px-6 py-2 sm:py-2.5 rounded-full sm:rounded-none bg-card text-foreground border border-border sm:border-2 font-bold text-xs sm:text-sm tracking-tight flex items-center gap-2 sm:gap-2.5 shadow-sm max-w-[90vw] truncate"
               >
                 <span className="w-2 h-2 bg-primary rounded-full motion-safe:animate-pulse shrink-0" />
-                <span className="truncate">ICHWAL · FULL STACK &amp; DEVOPS ENGINEER</span>
+                <span className="truncate">ICHWAL · DEVOPS ENGINEER &amp; SYSTEM BUILDER</span>
               </motion.div>
             </motion.div>
           </motion.div>

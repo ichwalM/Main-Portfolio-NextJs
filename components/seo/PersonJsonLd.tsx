@@ -8,15 +8,15 @@ interface PersonJsonLdProps {
 
 export default function PersonJsonLd({ profile, about }: PersonJsonLdProps) {
   const name = profile?.name || 'Ichwal';
-  const description = about?.about_deskripsi || 'Full Stack Developer & DevOps Engineer dari Makassar, Indonesia.';
+  const description = about?.about_deskripsi || 'DevOps Engineer & System Builder dari Makassar, Indonesia.';
   
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Person',
     name: name,
-    alternateName: ['IchwalM', 'Ichwal Developer', 'Ichwal Full Stack'],
+    alternateName: ['IchwalM', 'Ichwal Developer', 'Ichwal System Builder'],
     description: description.slice(0, 160),
-    jobTitle: 'Full Stack Developer & DevOps Engineer',
+    jobTitle: 'DevOps Engineer & System Builder',
     url: 'https://walldev.my.id',
     image: profile?.hero_image || 'https://walldev.my.id/og-image.jpg',
     email: profile?.email || 'contact@walldev.my.id',
