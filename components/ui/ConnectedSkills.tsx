@@ -1,29 +1,61 @@
 'use client';
 
-import { motion } from 'framer-motion';
 import { Code2 } from 'lucide-react';
 import Image from 'next/image';
 import type { Skill } from '@/types/skill';
-import { staggerContainer, staggerItem } from '@/lib/animations/variants';
-import { memo } from 'react';
+import { memo, useRef } from 'react';
 import SkillLevelBadge from './SkillLevelBadge';
+import { useGSAP } from '@gsap/react';
+import { ensureGsapRegistered, gsap } from '@/lib/animations/gsap';
 
 interface ConnectedSkillsProps {
   skills: Skill[];
 }
 
 const ConnectedSkills = memo(function AllSkillsGrid({ skills }: ConnectedSkillsProps) {
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (!gridRef.current) return;
+      ensureGsapRegistered();
+
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          '[data-skill-tile]',
+          { y: 18, scale: 0.94, opacity: 0 },
+          {
+            y: 0,
+            scale: 1,
+            opacity: 1,
+            duration: 0.48,
+            stagger: { amount: 0.42, from: 'start' },
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: gridRef.current,
+              start: 'top 84%',
+              once: true,
+            },
+          }
+        );
+      });
+
+      return () => mm.revert();
+    },
+    { scope: gridRef, dependencies: [skills.length] }
+  );
+
   return (
-    <motion.div
-      variants={staggerContainer}
-      initial="hidden"
-      animate="visible"
+    <div
+      ref={gridRef}
       className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 w-full"
     >
       {skills.map((skill, index) => (
-        <motion.div
+        <div
           key={`${skill.name}-${index}`}
-          variants={staggerItem}
+          data-skill-tile
           className="group border border-border hover:border-primary/40 bg-card transition-all duration-200 p-4 flex flex-col items-center gap-3 relative"
         >
           <div className="relative flex h-10 w-10 shrink-0 items-center justify-center">
@@ -40,9 +72,9 @@ const ConnectedSkills = memo(function AllSkillsGrid({ skills }: ConnectedSkillsP
 
           {/* Left accent */}
           <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
-        </motion.div>
+        </div>
       ))}
-    </motion.div>
+    </div>
   );
 });
 

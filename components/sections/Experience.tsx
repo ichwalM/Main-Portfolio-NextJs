@@ -1,11 +1,12 @@
 'use client';
 
-import { motion, useScroll, useTransform, useMotionTemplate, useMotionValue } from 'framer-motion';
+import { motion, useMotionTemplate, useMotionValue, useTransform } from 'framer-motion';
 import { useRef, memo } from 'react';
 import { Calendar, MapPin, Briefcase } from 'lucide-react';
 import type { Experience } from '@/types/experience';
-import ScrollReveal from '@/components/animations/ScrollReveal';
 import { formatDate } from '@/lib/utils';
+import { useGSAP } from '@gsap/react';
+import { ensureGsapRegistered, gsap } from '@/lib/animations/gsap';
 
 interface ExperienceTimelineProps {
   experiences: Experience[];
@@ -33,14 +34,11 @@ const ExperienceCard = memo(function ExperienceCard({ experience, index }: { exp
   const spotlight = useMotionTemplate`radial-gradient(400px circle at ${spotX} ${spotY}, rgba(16, 185, 129, 0.08), transparent 80%)`;
 
   return (
-    <div className="relative pl-8 md:pl-0">
+    <div data-exp-row data-side={index % 2 === 0 ? 'left' : 'right'} className="relative pl-8 md:pl-0">
       {/* Timeline Node */}
       <div className="absolute left-0 md:left-1/2 top-0 -translate-x-[5px] md:-translate-x-1/2 z-20 flex flex-col items-center">
-        <motion.div
-          initial={{ scale: 0, opacity: 0 }}
-          whileInView={{ scale: 1, opacity: 1 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ delay: index * 0.1, duration: 0.4, type: "spring" }}
+        <div
+          data-exp-node
           className={`w-3 h-3 border-2 ${
             isCurrent
               ? 'bg-primary border-primary'
@@ -50,16 +48,13 @@ const ExperienceCard = memo(function ExperienceCard({ experience, index }: { exp
           {isCurrent && (
             <div className="absolute inset-0 bg-primary animate-ping opacity-30" />
           )}
-        </motion.div>
+        </div>
       </div>
 
       {/* Card */}
       <div className={`md:w-1/2 relative pb-12 ${index % 2 === 0 ? 'md:pr-12 md:mr-auto' : 'md:pl-12 md:ml-auto'}`}>
-        <motion.div
-          initial={{ opacity: 0, x: index % 2 === 0 ? -25 : 25 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
+        <div
+          data-exp-card
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           className="group relative"
@@ -132,42 +127,127 @@ const ExperienceCard = memo(function ExperienceCard({ experience, index }: { exp
               })}
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
     </div>
   );
 });
 
 const ExperienceTimeline = memo(function ExperienceTimeline({ experiences }: ExperienceTimelineProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start end", "end start"]
-  });
+  const sectionRef = useRef<HTMLElement>(null);
+  const timelineWrapRef = useRef<HTMLDivElement>(null);
 
-  const height = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
-  const opacity = useTransform(scrollYProgress, [0, 0.2], [0, 1]);
+  useGSAP(
+    () => {
+      if (!sectionRef.current || !timelineWrapRef.current) return;
+      ensureGsapRegistered();
+
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        // Header reveal
+        gsap.fromTo(
+          '[data-exp-title]',
+          { yPercent: 110 },
+          {
+            yPercent: 0,
+            duration: 0.8,
+            ease: 'expo.out',
+            clearProps: 'transform',
+            scrollTrigger: { trigger: sectionRef.current, start: 'top 86%', once: true },
+          }
+        );
+
+        gsap.fromTo(
+          '[data-exp-sub]',
+          { y: 16, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.6,
+            delay: 0.1,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: { trigger: sectionRef.current, start: 'top 86%', once: true },
+          }
+        );
+
+        // Scroll-scrubbed vertical emerald progress spine
+        gsap.fromTo(
+          '[data-exp-spine]',
+          { scaleY: 0, transformOrigin: 'top center' },
+          {
+            scaleY: 1,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: timelineWrapRef.current,
+              start: 'top 72%',
+              end: 'bottom 68%',
+              scrub: 0.35,
+            },
+          }
+        );
+
+        // Alternating directional choreography per timeline row
+        const rows = sectionRef.current?.querySelectorAll<HTMLElement>('[data-exp-row]');
+        rows?.forEach((row) => {
+          const side = row.dataset.side;
+          const node = row.querySelector('[data-exp-node]');
+          const card = row.querySelector('[data-exp-card]');
+          const xOffset = side === 'left' ? -36 : 36;
+
+          const rowTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: row,
+              start: 'top 88%',
+              once: true,
+            },
+          });
+
+          if (node) {
+            rowTl.fromTo(
+              node,
+              { scale: 0, opacity: 0 },
+              { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)', clearProps: 'transform,opacity' },
+              0
+            );
+          }
+
+          if (card) {
+            rowTl.fromTo(
+              card,
+              { x: xOffset, opacity: 0 },
+              { x: 0, opacity: 1, duration: 0.7, ease: 'power3.out', clearProps: 'transform,opacity' },
+              0.08
+            );
+          }
+        });
+      });
+
+      return () => mm.revert();
+    },
+    { scope: sectionRef, dependencies: [experiences] }
+  );
 
   return (
-    <section id="experience" className="py-24 md:py-32 relative overflow-hidden bg-background">
-      <div className="container mx-auto px-6" ref={containerRef}>
-        <ScrollReveal>
-          <div className="mb-16">
-            <h2 className="text-4xl md:text-6xl font-black tracking-tighter leading-tight">
+    <section ref={sectionRef} id="experience" className="py-24 md:py-32 relative overflow-hidden bg-background">
+      <div className="container mx-auto px-6">
+        <div className="mb-16">
+          <div className="overflow-hidden">
+            <h2 data-exp-title className="text-4xl md:text-6xl font-black tracking-tighter leading-tight">
               Career Milestones &amp; Industry Experience.
             </h2>
-            <p className="text-muted-foreground text-base mt-3 max-w-xl">
-              Professional journey across software engineering, server administration, and infrastructure management.
-            </p>
           </div>
-        </ScrollReveal>
+          <p data-exp-sub className="text-muted-foreground text-base mt-3 max-w-xl">
+            Professional journey across software engineering, server administration, and infrastructure management.
+          </p>
+        </div>
 
-        <div className="relative max-w-5xl mx-auto">
+        <div ref={timelineWrapRef} className="relative max-w-5xl mx-auto">
           {/* Timeline line */}
           <div className="absolute left-0 md:left-1/2 top-0 bottom-0 w-px bg-border z-0" />
-          <motion.div
-            style={{ height, opacity }}
-            className="absolute left-0 md:left-1/2 top-0 w-px bg-primary z-10 will-change-transform"
+          <div
+            data-exp-spine
+            className="absolute left-0 md:left-1/2 top-0 bottom-0 w-px bg-primary z-10 will-change-transform"
           />
 
           <div className="space-y-8">

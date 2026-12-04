@@ -1,5 +1,5 @@
 import Hero from '@/components/sections/Hero';
-import ScrollReveal from '@/components/animations/ScrollReveal';
+import EditorialHomeMotion from '@/components/animations/EditorialHomeMotion';
 import { getProfile } from '@/lib/api/profile';
 import { getProjects } from '@/lib/api/projects';
 import { getSkills } from '@/lib/api/skills';
@@ -101,6 +101,7 @@ export default async function Home() {
   return (
     <main>
       <PersonJsonLd profile={profile} about={about} />
+      <EditorialHomeMotion />
 
       {/* Hero Section — Realizes mockup in frontend/docs/design/home-section.png */}
       <Hero profile={profile} hasAbout={Boolean(about)} />
@@ -138,107 +139,101 @@ export default async function Home() {
       {/* Blog Section */}
       <section id="blog" className="py-24 md:py-32 relative overflow-hidden bg-background">
         <div className="container mx-auto px-6">
-          <ScrollReveal>
-            <div className="mb-14">
-              <h2 className="text-4xl md:text-6xl font-black tracking-tighter leading-tight">
+          <div className="mb-14">
+            <div className="overflow-hidden">
+              <h2 data-blog-title className="text-4xl md:text-6xl font-black tracking-tighter leading-tight">
                 Latest Publications &amp; Technical Insights.
               </h2>
-              <p className="text-muted-foreground text-base mt-3 max-w-xl">
-                Deep-dives into systems engineering, modern web applications, and network architecture.
-              </p>
             </div>
-          </ScrollReveal>
+            <p data-blog-sub className="text-muted-foreground text-base mt-3 max-w-xl">
+              Deep-dives into systems engineering, modern web applications, and network architecture.
+            </p>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
             {blogPosts.map((post, index) => (
               <Suspense key={post.id} fallback={<div className="h-64 bg-border animate-pulse" />}>
-                <BlogCard post={post} index={index} />
+                <BlogCard post={post} index={index} disableInView />
               </Suspense>
             ))}
           </div>
 
-          <ScrollReveal>
-            <div>
-              <Link
-                href="/blog"
-                className="inline-flex items-center gap-2 px-7 py-3 bg-primary text-white text-sm font-bold tracking-wide hover:bg-primary/90 transition-colors group"
-              >
-                <span>Read All Publications</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </Link>
-            </div>
-          </ScrollReveal>
+          <div data-blog-cta>
+            <Link
+              href="/blog"
+              className="inline-flex items-center gap-2 px-7 py-3 bg-primary text-white text-sm font-bold tracking-wide hover:bg-primary/90 transition-colors group"
+            >
+              <span>Read All Publications</span>
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </Link>
+          </div>
         </div>
       </section>
 
       {/* Contact Section */}
       <section id="contact" className="py-24 md:py-32 relative border-t border-border overflow-hidden bg-card">
         <div className="container mx-auto px-6 relative z-10">
-          <ScrollReveal>
-            <div className="mb-12">
-              <h2 className="text-4xl md:text-7xl font-black tracking-tighter leading-none mb-3">
+          <div className="mb-12">
+            <div className="overflow-hidden mb-3">
+              <h2 data-contact-title className="text-4xl md:text-7xl font-black tracking-tighter leading-none">
                 Let&apos;s Build Something Resilient.
               </h2>
-              <p className="text-muted-foreground text-base max-w-xl">
-                Have a project in mind, need infrastructure support, or want to discuss full-stack solutions? Let&apos;s connect.
-              </p>
             </div>
-          </ScrollReveal>
+            <p data-contact-sub className="text-muted-foreground text-base max-w-xl">
+              Have a project in mind, need infrastructure support, or want to discuss full-stack solutions? Let&apos;s connect.
+            </p>
+          </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-12 lg:gap-16">
             {/* Left — Info Panel */}
             <div className="lg:col-span-2 space-y-8">
-              <ScrollReveal>
-                <div className="space-y-6">
-                  <div className="flex items-start gap-4">
-                    <div className="w-10 h-10 border border-border flex items-center justify-center flex-shrink-0 bg-background">
-                      <Mail className="w-4 h-4 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Email</p>
-                      <a
-                        href={`mailto:${profile?.email || 'contact@walldev.my.id'}`}
-                        className="text-sm font-semibold text-foreground hover:text-primary transition-colors"
-                      >
-                        {profile?.email || 'contact@walldev.my.id'}
-                      </a>
-                    </div>
+              <div className="space-y-6">
+                <div data-contact-channel className="flex items-start gap-4">
+                  <div className="w-10 h-10 border border-border flex items-center justify-center flex-shrink-0 bg-background">
+                    <Mail className="w-4 h-4 text-primary" />
                   </div>
-
-                  <div className="flex items-start gap-4">
-                    <div className="w-10 h-10 border border-border flex items-center justify-center flex-shrink-0 bg-background">
-                      <MapPin className="w-4 h-4 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Location</p>
-                      <p className="text-sm font-semibold">Makassar, Indonesia</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-4">
-                    <div className="w-10 h-10 border border-border flex items-center justify-center flex-shrink-0 bg-background">
-                      <Clock className="w-4 h-4 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Response Time</p>
-                      <p className="text-sm font-semibold">Usually within 24 hours</p>
-                    </div>
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Email</p>
+                    <a
+                      href={`mailto:${profile?.email || 'contact@walldev.my.id'}`}
+                      className="text-sm font-semibold text-foreground hover:text-primary transition-colors"
+                    >
+                      {profile?.email || 'contact@walldev.my.id'}
+                    </a>
                   </div>
                 </div>
-              </ScrollReveal>
 
-              <ScrollReveal>
-                <div>
-                  <h4 className="text-sm font-bold tracking-tight mb-4">Direct Channels</h4>
-                  <FooterSocialLinks
-                    social={profile?.social_links ?? {}}
-                    email={profile?.email ?? undefined}
-                  />
+                <div data-contact-channel className="flex items-start gap-4">
+                  <div className="w-10 h-10 border border-border flex items-center justify-center flex-shrink-0 bg-background">
+                    <MapPin className="w-4 h-4 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Location</p>
+                    <p className="text-sm font-semibold">Makassar, Indonesia</p>
+                  </div>
                 </div>
-              </ScrollReveal>
+
+                <div data-contact-channel className="flex items-start gap-4">
+                  <div className="w-10 h-10 border border-border flex items-center justify-center flex-shrink-0 bg-background">
+                    <Clock className="w-4 h-4 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Response Time</p>
+                    <p className="text-sm font-semibold">Usually within 24 hours</p>
+                  </div>
+                </div>
+              </div>
+
+              <div data-contact-channel>
+                <h4 className="text-sm font-bold tracking-tight mb-4">Direct Channels</h4>
+                <FooterSocialLinks
+                  social={profile?.social_links ?? {}}
+                  email={profile?.email ?? undefined}
+                />
+              </div>
 
               {profile?.open_work && (
-                <div className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
+                <div data-contact-channel className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
                   <span className="w-2 h-2 bg-emerald-500 rounded-full inline-block" />
                   <span className="text-xs font-bold uppercase tracking-wider">Available for Opportunities</span>
                 </div>
@@ -246,14 +241,14 @@ export default async function Home() {
             </div>
 
             {/* Right — Form */}
-            <ScrollReveal className="lg:col-span-3">
+            <div data-contact-form-card className="lg:col-span-3">
               <div className="border-2 border-border bg-background p-8 md:p-10 relative">
                 <div className="mb-6">
                   <h3 className="text-2xl font-black tracking-tight">Drop me a line.</h3>
                 </div>
                 <ContactFormClient />
               </div>
-            </ScrollReveal>
+            </div>
           </div>
         </div>
       </section>

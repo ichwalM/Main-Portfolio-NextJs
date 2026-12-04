@@ -5,6 +5,7 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import PageTransition from "@/components/layout/PageTransition";
 import InitialLoader from "@/components/animations/InitialLoader";
+import SmoothScrollProvider from "@/components/layout/SmoothScrollProvider";
 import { ThemeProvider } from "@/lib/context/ThemeContext";
 import { WebVitalsReporter } from "@/app/web-vitals";
 import { Analytics } from "@vercel/analytics/next";
@@ -130,16 +131,18 @@ export default function RootLayout({
     <html lang="en" className={`${spaceGrotesk.variable} ${dmMono.variable}`}>
       <body className="antialiased">
         <ThemeProvider>
-          <WebVitalsReporter />
-          <InitialLoader />
-          <Header />
-          <PageTransition>
-            <main className="min-h-screen">
-              {children}
-            </main>
-          </PageTransition>
-          <Footer />
-          <Analytics />
+          <SmoothScrollProvider>
+            <WebVitalsReporter />
+            <InitialLoader />
+            <Header />
+            <PageTransition>
+              <main className="min-h-screen">
+                {children}
+              </main>
+            </PageTransition>
+            <Footer />
+            <Analytics />
+          </SmoothScrollProvider>
         </ThemeProvider>
       </body>
     </html>

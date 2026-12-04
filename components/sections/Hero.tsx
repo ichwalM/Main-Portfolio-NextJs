@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, memo, useCallback, useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useRef, memo, useCallback, useSyncExternalStore, type ReactNode } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -21,6 +21,8 @@ import {
 import type { Profile } from '@/types/profile';
 import { AnimatedContent } from '@/components/animations/ReactBitsReveal';
 import { useReducedMotion } from '@/lib/hooks/useReducedMotion';
+import { useGSAP } from '@gsap/react';
+import { ensureGsapRegistered, gsap, hasSeenIntro } from '@/lib/animations/gsap';
 
 interface HeroProps {
   profile: Profile | null;
@@ -42,6 +44,15 @@ function subscribeToFinePointer(callback: () => void) {
   const query = window.matchMedia('(pointer: fine)');
   query.addEventListener('change', callback);
   return () => query.removeEventListener('change', callback);
+}
+
+function subscribeToIntroComplete(callback: () => void) {
+  window.addEventListener('portfolio_intro_complete', callback);
+  const fallbackTimer = window.setTimeout(callback, 1950);
+  return () => {
+    window.removeEventListener('portfolio_intro_complete', callback);
+    window.clearTimeout(fallbackTimer);
+  };
 }
 
 function CalloutCard({ href, title, className, children }: {
@@ -74,21 +85,61 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
 
   const isPointerFine = useSyncExternalStore(subscribeToFinePointer, getFinePointer, () => false);
   const reducedMotion = useReducedMotion();
-  const [introDone, setIntroDone] = useState(false);
-
-  useEffect(() => {
-    const handleIntroDone = () => setIntroDone(true);
-    window.addEventListener('portfolio_intro_complete', handleIntroDone);
-    const fallbackTimer = setTimeout(() => setIntroDone(true), 2400);
-
-    return () => {
-      window.removeEventListener('portfolio_intro_complete', handleIntroDone);
-      clearTimeout(fallbackTimer);
-    };
-  }, []);
+  const introDone = useSyncExternalStore(
+    subscribeToIntroComplete,
+    () =>
+      reducedMotion ||
+      hasSeenIntro() ||
+      document.documentElement.dataset.introComplete === '1',
+    () => false
+  );
 
   // Mouse parallax motion for 3D depth on center figure
   const containerRef = useRef<HTMLElement>(null);
+
+  // Scroll-driven depth parallax across Hero layers
+  useGSAP(
+    () => {
+      ensureGsapRegistered();
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        const triggerConfig = {
+          trigger: containerRef.current,
+          start: 'top top',
+          end: 'bottom top',
+          scrub: 0.6,
+        };
+
+        gsap.to('[data-hero-watermark]', {
+          yPercent: 18,
+          scale: 1.05,
+          ease: 'none',
+          scrollTrigger: triggerConfig,
+        });
+
+        gsap.to('[data-hero-ribbon-a]', {
+          xPercent: -6,
+          ease: 'none',
+          scrollTrigger: triggerConfig,
+        });
+
+        gsap.to('[data-hero-ribbon-b]', {
+          xPercent: 6,
+          ease: 'none',
+          scrollTrigger: triggerConfig,
+        });
+
+        gsap.to('[data-hero-figure-parallax]', {
+          y: 44,
+          ease: 'none',
+          scrollTrigger: triggerConfig,
+        });
+      });
+
+      return () => mm.revert();
+    },
+    { scope: containerRef }
+  );
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
 
@@ -188,7 +239,8 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
 
           {/* Background Architectural Watermark SVG (Full Screen Width, behind the person) */}
           <div
-            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-screen h-full flex items-center justify-center pointer-events-none select-none z-0 overflow-visible"
+            data-hero-watermark
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-screen h-full flex items-center justify-center pointer-events-none select-none z-0 overflow-visible will-change-transform"
             aria-hidden="true"
           >
             <svg className="w-full h-full opacity-[0.035] dark:opacity-[0.05]" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid meet">
@@ -215,6 +267,7 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
               ========================================================================= */}
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-screen h-full flex items-center justify-center pointer-events-none z-10 overflow-visible" aria-hidden="true">
             {/* Ribbon 1: Slanted top-left to bottom-right (-10deg on mobile, -9deg on desktop) */}
+            <div data-hero-ribbon-a className="absolute inset-0 flex items-center justify-center will-change-transform">
             <motion.div
               initial={{ opacity: 0, scaleX: 0.85 }}
               animate={introDone ? { opacity: 1, scaleX: 1 } : { opacity: 0, scaleX: 0.85 }}
@@ -242,8 +295,10 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
                 ))}
               </motion.div>
             </motion.div>
+            </div>
 
             {/* Ribbon 2: Slanted bottom-left to top-right (+10deg on mobile, +9deg on desktop) (crossing Ribbon 1) */}
+            <div data-hero-ribbon-b className="absolute inset-0 flex items-center justify-center will-change-transform">
             <motion.div
               initial={{ opacity: 0, scaleX: 0.85 }}
               animate={introDone ? { opacity: 1, scaleX: 1 } : { opacity: 0, scaleX: 0.85 }}
@@ -271,12 +326,14 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
                 ))}
               </motion.div>
             </motion.div>
+            </div>
           </div>
 
           {/* =========================================================================
               CENTER ANIMATED CUTOUT PHOTO (NO WATERMARK, NO BACKGROUND)
               Sits in front of crossing ribbons and arrows (z-30), with smooth 3D tilt & idle float
               ========================================================================= */}
+          <div data-hero-figure-parallax className="relative z-30 flex flex-col items-center justify-center pointer-events-none will-change-transform">
           <motion.div
             style={
               isPointerFine
@@ -334,6 +391,7 @@ export const Hero = memo(function Hero({ profile, hasAbout }: HeroProps) {
               </motion.div>
             </motion.div>
           </motion.div>
+          </div>
 
           {/* =========================================================================
               FOUR POINTING CONTAINERS WITH TECHNICAL ANGULAR ARROWS (DESKTOP)

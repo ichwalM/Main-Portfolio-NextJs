@@ -19,12 +19,12 @@ export default async function Footer() {
   const email = profile?.email;
 
   return (
-    <footer className="relative mt-24 border-t-2 border-primary">
+    <footer data-site-footer className="relative mt-24 border-t-2 border-primary">
       <div className="container mx-auto px-6 py-12">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
           
           {/* Brand */}
-          <div>
+          <div data-footer-col>
             <div className="flex items-center gap-3 mb-3">
               <div className="w-9 h-9 relative rounded-xl overflow-hidden border border-emerald-500/30 shrink-0 shadow-sm">
                 <Image
@@ -45,7 +45,7 @@ export default async function Footer() {
           </div>
 
           {/* Quick Links */}
-          <div>
+          <div data-footer-col>
             <h4 className="text-sm font-bold tracking-tight mb-4">Navigation</h4>
             <ul className="space-y-2">
               {navLinks.map((item) => (
@@ -62,7 +62,7 @@ export default async function Footer() {
           </div>
 
           {/* Social — rendered client-side for animation */}
-          <div>
+          <div data-footer-col>
             <h4 className="text-sm font-bold tracking-tight mb-4">Connect</h4>
             <FooterSocialLinks social={social} email={email ?? undefined} />
           </div>

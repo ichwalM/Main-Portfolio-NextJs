@@ -33,12 +33,21 @@ export default function Header() {
     if (href.startsWith('#')) {
       e.preventDefault();
       const targetId = href.replace('#', '');
+      const lenis = window.__lenis;
       if (targetId === 'home') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (lenis) {
+          lenis.scrollTo(0, { duration: 1.0 });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       } else {
         const elem = document.getElementById(targetId);
         if (elem) {
-          elem.scrollIntoView({ behavior: 'smooth' });
+          if (lenis) {
+            lenis.scrollTo(elem, { offset: -64, duration: 1.05 });
+          } else {
+            elem.scrollIntoView({ behavior: 'smooth' });
+          }
         }
       }
       setIsMobileMenuOpen(false);
@@ -47,7 +56,7 @@ export default function Header() {
 
   useEffect(() => {
     const handleScroll = () => {
-      setScrolled(window.scrollY > 50);
+      setScrolled(window.scrollY > 8);
 
       if (!isHome) return;
 
@@ -130,7 +139,10 @@ export default function Header() {
           className="flex items-center gap-2.5 z-50 relative group select-none"
           onClick={() => setIsMobileMenuOpen(false)}
         >
-          <div className="relative w-8 h-8 rounded-xl overflow-hidden shrink-0 shadow-sm border border-emerald-500/30 group-hover:border-emerald-500/60 transition-all duration-300">
+          <div
+            data-navbar-ic-logo
+            className="relative w-8 h-8 rounded-xl overflow-hidden shrink-0 shadow-sm border border-emerald-500/30 group-hover:border-emerald-500/60 transition-all duration-300"
+          >
             <Image
               src="/aset/svg/logo_ic_badge.svg"
               alt="Ichwal Logo"

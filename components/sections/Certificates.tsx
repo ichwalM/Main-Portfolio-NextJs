@@ -1,6 +1,7 @@
 'use client';
 
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import Image from 'next/image';
@@ -11,29 +12,81 @@ import {
   Calendar,
   CheckCircle2,
   ExternalLink,
-  Eye,
   Hash,
+  LayoutGrid,
+  Orbit,
   ShieldCheck,
   X,
 } from 'lucide-react';
 import type { Certificate } from '@/types/certificate';
-import ScrollReveal from '@/components/animations/ScrollReveal';
 import { formatDate } from '@/lib/utils';
+import Scene3DGate from '@/components/canvas/Scene3DGate';
+import CertificatesGrid from './CertificatesGrid';
+import { useCanRender3D } from '@/lib/hooks/useCanRender3D';
+import { useGSAP } from '@gsap/react';
+import { ensureGsapRegistered, gsap } from '@/lib/animations/gsap';
+
+const CertificateGalleryWebGL = dynamic(
+  () => import('./CertificateGalleryWebGL'),
+  { ssr: false }
+);
 
 interface CertificatesProps {
   certificates: Certificate[];
 }
 
 type CertificateCategory = 'all' | 'cloud' | 'ai' | 'security' | 'software';
+type ViewMode = 'gallery' | 'grid';
+
+const emptySubscribe = () => () => {};
 
 export const Certificates = memo(function Certificates({ certificates }: CertificatesProps) {
   const [selectedCategory, setSelectedCategory] = useState<CertificateCategory>('all');
   const [previewCert, setPreviewCert] = useState<Certificate | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>('gallery');
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const { canRender3D } = useCanRender3D();
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  useGSAP(
+    () => {
+      if (!sectionRef.current) return;
+      ensureGsapRegistered();
+
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 86%',
+            once: true,
+          },
+        });
+
+        tl.fromTo(
+          '[data-cert-meta]',
+          { y: 14, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.55, stagger: 0.06, ease: 'power3.out', clearProps: 'transform,opacity' },
+          0
+        )
+          .fromTo(
+            '[data-cert-title]',
+            { yPercent: 110 },
+            { yPercent: 0, duration: 0.8, ease: 'expo.out', clearProps: 'transform' },
+            0.05
+          )
+          .fromTo(
+            '[data-cert-stage]',
+            { y: 28, opacity: 0 },
+            { y: 0, opacity: 1, duration: 0.75, ease: 'expo.out', clearProps: 'transform,opacity' },
+            0.22
+          );
+      });
+
+      return () => mm.revert();
+    },
+    { scope: sectionRef }
+  );
 
   // Helper to categorize certificates
   const getCategory = useCallback((cert: Certificate): CertificateCategory => {
@@ -139,124 +192,134 @@ export const Certificates = memo(function Certificates({ certificates }: Certifi
     };
   }, [previewCert, navigatePreview]);
 
+  const fallbackGrid = (
+    <CertificatesGrid certificates={filteredCertificates} onSelect={setPreviewCert} />
+  );
+
+  const isWebGLActive = viewMode === 'gallery' && canRender3D;
+
   return (
-    <section id="certificates" className="py-24 bg-card/30 border-t border-border relative overflow-hidden">
+    <section
+      ref={sectionRef}
+      id="certificates"
+      className="py-16 md:py-20 bg-card/30 border-t border-border relative overflow-hidden"
+    >
       <div className="container mx-auto px-6">
         {/* Header Section */}
-        <ScrollReveal>
-          <div className="mb-10 sm:mb-12">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="w-2.5 h-2.5 bg-primary rounded-full inline-block" />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-                    Verified Industry Credentials
-                  </span>
-                </div>
-                <h2 className="text-4xl md:text-6xl font-black tracking-tighter leading-tight">
+        <div className="mb-8 sm:mb-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div>
+              <div data-cert-meta className="flex items-center gap-2 mb-2">
+                <span className="w-2.5 h-2.5 bg-primary rounded-full inline-block" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+                  Verified Industry Credentials
+                </span>
+              </div>
+              <div className="overflow-hidden">
+                <h2 data-cert-title className="text-4xl md:text-6xl font-black tracking-tighter leading-tight">
                   Technical Certifications.
                 </h2>
-                <p className="text-muted-foreground text-base mt-2 max-w-2xl leading-relaxed">
-                  Verified industry credentials across Google Cloud Platform, GenAI, Network Defense, and Full-Stack Architecture.
-                </p>
               </div>
-              <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground bg-card px-4 py-2 border border-border shrink-0">
+              <p data-cert-meta className="text-muted-foreground text-base mt-2 max-w-2xl leading-relaxed">
+                Verified industry credentials across Google Cloud Platform, GenAI, Network Defense, and Full-Stack Architecture.
+              </p>
+            </div>
+
+            <div data-cert-meta className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground bg-card px-4 py-2 border border-border">
                 <CheckCircle2 className="w-4 h-4 text-primary" />
                 <span>{certificates.length} Verified Records</span>
               </div>
+
+              {canRender3D && (
+                <div
+                  className="inline-flex border border-border bg-card p-0.5"
+                  role="group"
+                  aria-label="Certificate view mode"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('gallery')}
+                    className={`px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors cursor-pointer ${
+                      viewMode === 'gallery'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <Orbit className="w-3.5 h-3.5" />
+                    <span>3D</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('grid')}
+                    className={`px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors cursor-pointer ${
+                      viewMode === 'grid'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" />
+                    <span>Grid</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-        </ScrollReveal>
+        </div>
 
         {/* Category Filters */}
-        <ScrollReveal>
-          <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 [scrollbar-width:none]">
-            {categoryFilters.map((cat) => {
-              const isActive = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider whitespace-nowrap border-2 transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-primary border-primary text-primary-foreground shadow-sm'
-                      : 'bg-card border-border hover:border-primary/60 text-foreground'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
-          </div>
-        </ScrollReveal>
-
-        {/* Compact Certificates Grid: Small cards with high density */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-          {filteredCertificates.map((cert) => {
+        <div data-cert-meta className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 [scrollbar-width:none]">
+          {categoryFilters.map((cat) => {
+            const isActive = selectedCategory === cat.id;
             return (
-              <ScrollReveal key={cert.id}>
-                <motion.button
-                  type="button"
-                  onClick={() => setPreviewCert(cert)}
-                  whileHover={{ y: -3 }}
-                  transition={{ duration: 0.2 }}
-                  className="group w-full text-left bg-card border-2 border-border hover:border-primary transition-all p-2.5 sm:p-3 flex flex-col justify-between h-full cursor-pointer overflow-hidden"
-                  aria-label={`Preview certificate: ${cert.title}`}
-                >
-                  <div>
-                    {/* Small Artwork / Thumbnail */}
-                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted mb-2.5 border border-border/50">
-                      <div className="absolute inset-0 paper-grid opacity-50 z-0" aria-hidden="true" />
-                      {cert.image ? (
-                        <Image
-                          src={cert.image}
-                          alt={cert.title}
-                          fill
-                          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 16vw"
-                          className="object-contain p-2 relative z-10 transition-transform duration-300 group-hover:scale-105"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="relative z-10 flex h-full items-center justify-center">
-                          <Award className="w-8 h-8 text-foreground/25" />
-                        </div>
-                      )}
-
-                      {/* Quick preview hover badge */}
-                      <div className="absolute inset-0 z-20 bg-background/80 backdrop-blur-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-primary">
-                          <Eye className="w-3.5 h-3.5" /> Preview
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Issuer Tag */}
-                    <div className="flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider text-primary truncate mb-1">
-                      <ShieldCheck className="w-3 h-3 shrink-0" />
-                      <span className="truncate">{cert.issuer}</span>
-                    </div>
-
-                    {/* Certificate Title (Compact, 2 lines max) */}
-                    <h4 className="text-xs sm:text-sm font-bold text-foreground group-hover:text-primary transition-colors leading-snug line-clamp-2">
-                      {cert.title}
-                    </h4>
-                  </div>
-
-                  {/* Date Footer */}
-                  <div className="mt-3 pt-2 border-t border-border/60 flex items-center justify-between text-[10px] font-mono text-muted-foreground">
-                    <span>
-                      {cert.issue_date ? cert.issue_date.slice(0, 4) : 'Verified'}
-                    </span>
-                    <span className="opacity-0 group-hover:opacity-100 text-primary transition-opacity font-bold">
-                      View →
-                    </span>
-                  </div>
-                </motion.button>
-              </ScrollReveal>
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider whitespace-nowrap border-2 transition-all cursor-pointer ${
+                  isActive
+                    ? 'bg-primary border-primary text-primary-foreground shadow-sm'
+                    : 'bg-card border-border hover:border-primary/60 text-foreground'
+                }`}
+              >
+                {cat.label}
+              </button>
             );
           })}
         </div>
+
+        {/* Interactive Curved Gallery (or accessible Grid fallback) */}
+        <div data-cert-stage>
+          {viewMode === 'grid' ? (
+            fallbackGrid
+          ) : (
+            <Scene3DGate fallback={fallbackGrid}>
+              <CertificateGalleryWebGL
+                certificates={filteredCertificates}
+                onSelectCert={setPreviewCert}
+                isModalOpen={Boolean(previewCert)}
+              />
+            </Scene3DGate>
+          )}
+        </div>
+
+        {/* Semantic HTML list for Search Engines & Screen Readers when WebGL canvas is active */}
+        {isWebGLActive && (
+          <ul className="sr-only" aria-label="All verified technical certificates">
+            {filteredCertificates.map((cert) => (
+              <li key={cert.id}>
+                <h4>{cert.title}</h4>
+                <span>Issued by {cert.issuer}</span>
+                {cert.credential_id && <span>Credential ID: {cert.credential_id}</span>}
+                {cert.credential_url && (
+                  <a href={cert.credential_url} target="_blank" rel="noopener noreferrer">
+                    Verify {cert.title}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {/* Interactive Certificate Preview Modal / Lightbox (Portal) */}

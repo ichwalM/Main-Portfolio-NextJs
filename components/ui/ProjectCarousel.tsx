@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import Image from 'next/image';
@@ -12,12 +12,12 @@ import {
   ExternalLink,
   Eye,
   Github,
-  Layers,
   Sparkles,
   X,
 } from 'lucide-react';
 import type { Project } from '@/types/project';
-import ScrollReveal from '@/components/animations/ScrollReveal';
+import { useGSAP } from '@gsap/react';
+import { ensureGsapRegistered, gsap } from '@/lib/animations/gsap';
 
 interface ProjectCarouselProps {
   projects: Project[];
@@ -32,14 +32,82 @@ function getTechStack(project: Project): string[] {
     .filter(Boolean);
 }
 
+const emptySubscribe = () => () => {};
+
 export const ProjectCarousel = memo(function ProjectCarousel({ projects }: ProjectCarouselProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [previewProject, setPreviewProject] = useState<Project | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const hasEnteredRef = useRef(false);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  useGSAP(
+    () => {
+      if (!containerRef.current) return;
+      ensureGsapRegistered();
+
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: containerRef.current,
+            start: 'top 86%',
+            once: true,
+            onEnter: () => {
+              hasEnteredRef.current = true;
+            },
+          },
+        });
+
+        tl.fromTo(
+          '[data-proj-title]',
+          { yPercent: 110 },
+          { yPercent: 0, duration: 0.8, ease: 'expo.out', clearProps: 'transform' },
+          0
+        )
+          .fromTo(
+            '[data-proj-meta]',
+            { y: 16, opacity: 0 },
+            { y: 0, opacity: 1, duration: 0.6, stagger: 0.06, ease: 'power3.out', clearProps: 'transform,opacity' },
+            0.1
+          )
+          .fromTo(
+            '[data-proj-card]',
+            { y: 38, rotateX: 8, opacity: 0, transformPerspective: 1000 },
+            {
+              y: 0,
+              rotateX: 0,
+              opacity: 1,
+              duration: 0.72,
+              stagger: 0.08,
+              ease: 'power3.out',
+              clearProps: 'transform,opacity',
+            },
+            0.2
+          );
+      });
+
+      return () => mm.revert();
+    },
+    { scope: containerRef }
+  );
+
+  // Re-stagger cards smoothly when user switches category after initial reveal
+  useGSAP(
+    () => {
+      if (!hasEnteredRef.current || !containerRef.current) return;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          '[data-proj-card]',
+          { y: 22, opacity: 0, scale: 0.97 },
+          { y: 0, opacity: 1, scale: 1, duration: 0.45, stagger: 0.05, ease: 'power3.out', clearProps: 'transform,opacity' }
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: containerRef, dependencies: [selectedCategory] }
+  );
 
   // Compute dynamic category filter pills
   const categories = useMemo(() => {
@@ -139,58 +207,57 @@ export const ProjectCarousel = memo(function ProjectCarousel({ projects }: Proje
   }, [previewProject, navigatePreview]);
 
   return (
-    <div className="container mx-auto px-6">
+    <div ref={containerRef} className="container mx-auto px-6">
       {/* Section Header */}
-      <ScrollReveal>
-        <div className="mb-10 sm:mb-14">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <span className="w-2.5 h-2.5 bg-primary rounded-full inline-block animate-pulse" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-                  Selected Works &amp; Systems Architecture
-                </span>
-              </div>
-              <h2 className="text-4xl md:text-6xl font-black tracking-tighter leading-tight">
+      <div className="mb-10 sm:mb-14">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div>
+            <div data-proj-meta className="flex items-center gap-2 mb-2">
+              <span className="w-2.5 h-2.5 bg-primary rounded-full inline-block animate-pulse" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+                Selected Works &amp; Systems Architecture
+              </span>
+            </div>
+            <div className="overflow-hidden">
+              <h2 data-proj-title className="text-4xl md:text-6xl font-black tracking-tighter leading-tight">
                 Featured Projects.
               </h2>
-              <p className="text-muted-foreground text-base mt-2 max-w-2xl leading-relaxed">
-                Production-grade web platforms, automated DevOps pipelines, and scalable cloud architectures.
-              </p>
             </div>
-            <Link
-              href="/projects"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-card border border-border/80 hover:border-primary text-foreground text-xs font-bold uppercase tracking-wider hover:text-primary transition-all shadow-sm hover:shadow-md shrink-0"
-            >
-              <span>Explore All Projects ({projects.length})</span>
-              <ArrowUpRight className="w-4 h-4" />
-            </Link>
+            <p data-proj-meta className="text-muted-foreground text-base mt-2 max-w-2xl leading-relaxed">
+              Production-grade web platforms, automated DevOps pipelines, and scalable cloud architectures.
+            </p>
           </div>
+          <Link
+            data-proj-meta
+            href="/projects"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-card border border-border/80 hover:border-primary text-foreground text-xs font-bold uppercase tracking-wider hover:text-primary transition-all shadow-sm hover:shadow-md shrink-0"
+          >
+            <span>Explore All Projects ({projects.length})</span>
+            <ArrowUpRight className="w-4 h-4" />
+          </Link>
         </div>
-      </ScrollReveal>
+      </div>
 
       {/* Filter Pills with Soft Modern Corners */}
-      <ScrollReveal>
-        <div className="flex items-center gap-2.5 overflow-x-auto pb-4 mb-10 [scrollbar-width:none]">
-          {categories.map((cat) => {
-            const isActive = selectedCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold tracking-wide whitespace-nowrap transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                    : 'bg-card border border-border/80 hover:border-primary/60 text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {cat.label}
-              </button>
-            );
-          })}
-        </div>
-      </ScrollReveal>
+      <div data-proj-meta className="flex items-center gap-2.5 overflow-x-auto pb-4 mb-10 [scrollbar-width:none]">
+        {categories.map((cat) => {
+          const isActive = selectedCategory === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setSelectedCategory(cat.id)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold tracking-wide whitespace-nowrap transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
+                  : 'bg-card border border-border/80 hover:border-primary/60 text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {cat.label}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Projects Grid: Fluid, Non-Stiff Layout with Landscape Mockups Showing In Full */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -199,12 +266,13 @@ export const ProjectCarousel = memo(function ProjectCarousel({ projects }: Proje
           const thumbnail = project.thumbnail || '/placeholder-project.jpg';
 
           return (
-            <ScrollReveal key={project.id}>
-              <motion.article
-                whileHover={{ y: -6 }}
-                transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                className="group relative flex flex-col h-full bg-card rounded-2xl border border-border/80 hover:border-primary/60 transition-all duration-300 shadow-sm hover:shadow-xl hover:shadow-primary/5 overflow-hidden"
-              >
+            <motion.article
+              key={project.id}
+              data-proj-card
+              whileHover={{ y: -6 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className="group relative flex flex-col h-full bg-card rounded-2xl border border-border/80 hover:border-primary/60 transition-all duration-300 shadow-sm hover:shadow-xl hover:shadow-primary/5 overflow-hidden"
+            >
                 {/* Landscape Mockup Window: Shows the entire 16:10 screenshot */}
                 <div
                   onClick={() => setPreviewProject(project)}
@@ -337,7 +405,6 @@ export const ProjectCarousel = memo(function ProjectCarousel({ projects }: Proje
                   </div>
                 </div>
               </motion.article>
-            </ScrollReveal>
           );
         })}
       </div>
