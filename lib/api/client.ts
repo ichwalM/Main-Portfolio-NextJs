@@ -26,7 +26,7 @@ export async function apiClient<T>(
   const url = `${API_BASE_URL}${endpointWithKey}`;
 
   // Extract revalidate from options before passing to fetch
-  const { revalidate = 86400, ...fetchOptions } = options || {};
+  const { revalidate = 60, ...fetchOptions } = options || {};
 
   try {
     const response = await fetch(url, {
@@ -34,7 +34,7 @@ export async function apiClient<T>(
         'Content-Type': 'application/json',
         ...fetchOptions?.headers,
       },
-      // ISR cache: default 24h for static portfolio data
+      // ISR cache: default 60s so CMS updates reflect promptly
       next: { revalidate },
       ...fetchOptions,
     });

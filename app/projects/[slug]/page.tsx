@@ -8,6 +8,8 @@ import { notFound } from 'next/navigation';
 import ScrollReveal from '@/components/animations/ScrollReveal';
 import ProjectJsonLd from '@/components/seo/ProjectJsonLd';
 
+export const revalidate = 60;
+
 export async function generateStaticParams() {
   // Return empty array to skip static generation for projects during build
   // They will be rendered on demand
